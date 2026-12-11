@@ -1,21 +1,30 @@
 # LMS Skanida
 
-Learning Management System (LMS) SMKN 2 Semarang. Saat ini baru berisi fondasi
+Learning Management System (LMS) SMKN 2 Semarang. Saat ini berisi fondasi
 proyek: starter kit Vue resmi Laravel (login, registrasi, verifikasi email,
-2FA, passkey, pengaturan akun). Belum ada fitur LMS.
+2FA, passkey, pengaturan akun), arsitektur modul, peran admin/guru/siswa, dan
+modul Pengguna (manajemen akun oleh admin). Belum ada fitur pembelajaran.
+
+## Arsitektur modul
+
+Setiap fitur berada di `app/Http/Modules/{Modul}` (route, controller, model,
+policy, halaman Vue, migration, test) dan ditemukan otomatis. Modul baru:
+`php artisan make:module NamaModul`. Detail aturan, peran, dan permission ada di
+[docs/ARSITEKTUR-MODUL.md](docs/ARSITEKTUR-MODUL.md).
 
 ## Teknologi
 
-| Komponen                | Versi                   |
-| ----------------------- | ----------------------- |
-| PHP                     | 8.5.13                  |
-| Laravel                 | 13.46.0                 |
-| Inertia (Laravel / Vue) | 3.8.0 / 3.11.0          |
-| Vue                     | 3.5.47                  |
-| Vite                    | 8.3.8 (via Vite+ 1.8.0) |
-| Tailwind CSS            | 4.3.5                   |
-| Node.js                 | 24.24.0                 |
-| MySQL                   | 8.4                     |
+| Komponen                  | Versi                   |
+| ------------------------- | ----------------------- |
+| PHP                       | 8.5.13                  |
+| Laravel                   | 13.46.0                 |
+| Inertia (Laravel / Vue)   | 3.8.0 / 3.11.0          |
+| Vue                       | 3.5.47                  |
+| Vite                      | 8.3.8 (via Vite+ 1.8.0) |
+| Tailwind CSS              | 4.3.5                   |
+| Node.js                   | 24.24.0                 |
+| MySQL                     | 8.4                     |
+| spatie/laravel-permission | 8.6.1                   |
 
 Build memakai Vite+ (`vp`), bawaan starter kit.
 
@@ -34,6 +43,8 @@ docker compose run --rm app composer install
 docker compose run --rm app npm ci
 docker compose run --rm app php artisan key:generate
 docker compose run --rm app php artisan migrate
+# isi SEED_ADMIN_EMAIL dan SEED_ADMIN_PASSWORD di .env, lalu:
+docker compose run --rm app php artisan db:seed
 docker compose run --rm app npm run build
 docker compose up -d
 ```
@@ -56,7 +67,7 @@ Email tidak benar-benar dikirim; isinya (termasuk tautan verifikasi) ditulis ke
 Jalankan `npm run build` lebih dulu; test halaman membutuhkan hasil build.
 
 ```bash
-docker compose exec app php artisan test    # test saja
+docker compose exec app php artisan test    # test saja (Unit, Feature, Modules)
 docker compose exec app composer test       # + Pint dan PHPStan
 ```
 

@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Http\Modules\{{Module}}\Database\Seeders;
+
+use App\Http\Modules\{{Module}}\Models\{{Module}};
+use Illuminate\Database\Seeder;
+
+/**
+ * Data contoh untuk pengembangan lokal. Jalankan manual:
+ * php artisan db:seed --class="App\Http\Modules\{{Module}}\Database\Seeders\{{Module}}Seeder"
+ */
+class {{Module}}Seeder extends Seeder
+{
+    public function run(): void
+    {
+        {{Module}}::factory()->count(10)->create();
+    }
+}

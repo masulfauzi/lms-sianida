@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { BookOpen, FolderGit2, LayoutGrid } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -15,6 +15,8 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { computed } from 'vue';
+import { moduleIcon } from '@/lib/moduleIcons';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -24,6 +26,19 @@ const mainNavItems: NavItem[] = [
         icon: LayoutGrid,
     },
 ];
+
+// Menu modul dari module.json; server sudah menyaringnya sesuai permission pengguna.
+const page = usePage();
+const moduleNavGroups = computed(() =>
+    (page.props.menu ?? []).map((group) => ({
+        label: group.label,
+        items: group.items.map<NavItem>((item) => ({
+            title: item.title,
+            href: item.href,
+            icon: moduleIcon(item.icon),
+        })),
+    })),
+);
 
 const footerNavItems: NavItem[] = [
     {
@@ -55,6 +70,12 @@ const footerNavItems: NavItem[] = [
 
         <SidebarContent>
             <NavMain :items="mainNavItems" />
+            <NavMain
+                v-for="group in moduleNavGroups"
+                :key="group.label"
+                :label="group.label"
+                :items="group.items"
+            />
         </SidebarContent>
 
         <SidebarFooter>

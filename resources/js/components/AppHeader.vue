@@ -34,6 +34,7 @@ import {
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { getInitials } from '@/composables/useInitials';
+import { moduleIcon } from '@/lib/moduleIcons';
 import { toUrl } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import type { BreadcrumbItem, NavItem } from '@/types';
@@ -53,13 +54,21 @@ const { isCurrentUrl, whenCurrentUrl } = useCurrentUrl();
 const activeItemStyles =
     'text-neutral-900 dark:bg-neutral-800 dark:text-neutral-100';
 
-const mainNavItems: NavItem[] = [
+// Dashboard + menu modul dari module.json (sudah disaring permission oleh server).
+const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
     },
-];
+    ...(page.props.menu ?? []).flatMap((group) =>
+        group.items.map<NavItem>((item) => ({
+            title: item.title,
+            href: item.href,
+            icon: moduleIcon(item.icon),
+        })),
+    ),
+]);
 
 const rightNavItems: NavItem[] = [
     {

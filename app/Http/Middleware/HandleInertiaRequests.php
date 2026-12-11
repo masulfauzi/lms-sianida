@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use App\Support\Modules\ModuleRegistry;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,12 +37,21 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        /** @var User|null $user */
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                // Salinan tanpa relasi agar roles/permissions yang dimuat di bawah tidak ikut terserialisasi.
+                'user' => $user?->withoutRelations(),
+                // Hanya untuk menampilkan/menyembunyikan UI; otorisasi tetap di server (policy + permission).
+                'roles' => fn () => $user?->getRoleNames()->values()->all() ?? [],
+                'permissions' => fn () => $user?->getAllPermissions()->pluck('name')->values()->all() ?? [],
             ],
+            // Menu sidebar dari module.json, sudah difilter sesuai permission pengguna.
+            'menu' => fn () => app(ModuleRegistry::class)->menuFor($user),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

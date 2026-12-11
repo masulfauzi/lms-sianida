@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -49,6 +50,13 @@ class ProfileController extends Controller
     public function destroy(ProfileDeleteRequest $request): RedirectResponse
     {
         $user = $request->user();
+
+        // Admin tidak boleh menghapus akunnya sendiri agar aplikasi tidak kehilangan admin.
+        if ($user->isAdmin()) {
+            throw ValidationException::withMessages([
+                'password' => 'Akun admin tidak dapat dihapus sendiri. Minta admin lain untuk mengelolanya.',
+            ]);
+        }
 
         Auth::logout();
 

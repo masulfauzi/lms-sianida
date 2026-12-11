@@ -1,0 +1,69 @@
+<?php
+
+namespace App\Http\Modules\{{Module}}\Tests\Feature;
+
+use App\Enums\Role;
+use App\Http\Modules\{{Module}}\Models\{{Module}};
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\InteractsWithRoles;
+use Tests\TestCase;
+
+class {{Module}}Test extends TestCase
+{
+    use InteractsWithRoles, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->syncRolesAndPermissions();
+    }
+
+    public function test_guests_are_redirected_to_login(): void
+    {
+        $this->get(route('{{module}}.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_users_without_permission_are_forbidden(): void
+    {
+        $user = $this->userWithRole(null);
+
+        $this->actingAs($user)->get(route('{{module}}.index'))->assertForbidden();
+        $this->actingAs($user)->post(route('{{module}}.store'), ['name' => 'Contoh'])->assertForbidden();
+    }
+
+    public function test_admin_can_view_index(): void
+    {
+        {{Module}}::factory()->count(2)->create();
+
+        $this->actingAs($this->userWithRole(Role::Admin))
+            ->get(route('{{module}}.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('{{Module}}::Index')
+                ->has('items.data', 2));
+    }
+
+    public function test_admin_can_create_update_and_delete(): void
+    {
+        $admin = $this->userWithRole(Role::Admin);
+
+        $this->actingAs($admin)
+            ->post(route('{{module}}.store'), ['name' => 'Data awal'])
+            ->assertRedirect(route('{{module}}.index'));
+
+        ${{variable}} = {{Module}}::query()->sole();
+        $this->assertSame('Data awal', ${{variable}}->name);
+
+        $this->actingAs($admin)
+            ->put(route('{{module}}.update', ${{variable}}), ['name' => 'Data baru'])
+            ->assertRedirect(route('{{module}}.index'));
+        $this->assertSame('Data baru', ${{variable}}->refresh()->name);
+
+        $this->actingAs($admin)
+            ->delete(route('{{module}}.destroy', ${{variable}}))
+            ->assertRedirect(route('{{module}}.index'));
+        $this->assertModelMissing(${{variable}});
+    }
+}

@@ -1,0 +1,21 @@
+{
+    "name": "{{Module}}",
+    "label": "{{label}}",
+    "description": "",
+    "icon": "box",
+    "order": 100,
+    "menu": [
+        {
+            "label": "{{label}}",
+            "route": "{{module}}.index",
+            "permission": "{{permission}}.lihat",
+            "group": "{{group}}"
+        }
+    ],
+    "permissions": {
+        "{{permission}}.lihat": { "label": "Lihat {{label}}", "roles": [] },
+        "{{permission}}.tambah": { "label": "Tambah {{label}}", "roles": [] },
+        "{{permission}}.ubah": { "label": "Ubah {{label}}", "roles": [] },
+        "{{permission}}.hapus": { "label": "Hapus {{label}}", "roles": [] }
+    }
+}

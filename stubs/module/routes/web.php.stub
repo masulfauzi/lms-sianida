@@ -1,0 +1,12 @@
+<?php
+
+use App\Http\Modules\{{Module}}\Controllers\{{Module}}Controller;
+use Illuminate\Support\Facades\Route;
+
+// Middleware web + auth + verified dipasang otomatis oleh ModuleServiceProvider.
+Route::prefix('{{module}}')->name('{{module}}.')->group(function () {
+    Route::get('/', [{{Module}}Controller::class, 'index'])->name('index');
+    Route::post('/', [{{Module}}Controller::class, 'store'])->name('store');
+    Route::put('/{{{variable}}}', [{{Module}}Controller::class, 'update'])->name('update');
+    Route::delete('/{{{variable}}}', [{{Module}}Controller::class, 'destroy'])->name('destroy');
+});

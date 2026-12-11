@@ -12,3 +12,16 @@ export type NavItem = {
     icon?: LucideIcon;
     isActive?: boolean;
 };
+
+/** Item menu dari module.json, dikirim server lewat shared prop `menu`. */
+export type ModuleMenuItem = {
+    title: string;
+    icon: string;
+    route: string;
+    href: string;
+};
+
+export type ModuleMenuGroup = {
+    label: string;
+    items: ModuleMenuItem[];
+};

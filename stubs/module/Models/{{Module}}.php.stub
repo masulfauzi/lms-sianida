@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Http\Modules\{{Module}}\Models;
+
+use App\Http\Modules\{{Module}}\Database\Factories\{{Module}}Factory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property string $name
+ * @property string|null $description
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+#[Table('{{table}}')]
+#[Fillable(['name', 'description'])]
+#[UseFactory({{Module}}Factory::class)]
+class {{Module}} extends Model
+{
+    /** @use HasFactory<{{Module}}Factory> */
+    use HasFactory;
+}

@@ -1,0 +1,31 @@
+{
+    "name": "Pengguna",
+    "label": "Pengguna",
+    "description": "Manajemen akun pengguna dan perannya (admin, guru, siswa).",
+    "icon": "users",
+    "order": 900,
+    "menu": [
+        {
+            "label": "Pengguna",
+            "route": "pengguna.index",
+            "icon": "users",
+            "permission": "pengguna.lihat",
+            "group": "Administrasi"
+        }
+    ],
+    "permissions": {
+        "pengguna.lihat": {
+            "label": "Lihat daftar pengguna",
+            "roles": ["admin"]
+        },
+        "pengguna.tambah": { "label": "Tambah pengguna", "roles": ["admin"] },
+        "pengguna.ubah": {
+            "label": "Ubah pengguna, peran & status aktif",
+            "roles": ["admin"]
+        },
+        "pengguna.hapus": { "label": "Hapus pengguna", "roles": ["admin"] }
+    },
+    "policies": {
+        "App\\Models\\User": "App\\Http\\Modules\\Pengguna\\Policies\\UserPolicy"
+    }
+}

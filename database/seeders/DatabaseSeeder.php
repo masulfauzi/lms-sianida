@@ -2,24 +2,20 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
-     * Seed the application's database.
+     * Seed data wajib: peran/permission lalu akun admin awal (butuh SEED_ADMIN_* di .env).
+     * Seeder data contoh milik modul dijalankan manual, mis.
+     * php artisan db:seed --class="App\Http\Modules\{Modul}\Database\Seeders\{Modul}Seeder".
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            RolePermissionSeeder::class,
+            AdminSeeder::class,
         ]);
     }
 }

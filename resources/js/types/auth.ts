@@ -10,8 +10,13 @@ export type User = {
     [key: string]: unknown;
 };
 
+export type RoleName = 'admin' | 'guru' | 'siswa';
+
 export type Auth = {
     user: User;
+    /** Hanya untuk tampilan; otorisasi sebenarnya ada di server. */
+    roles: RoleName[];
+    permissions: string[];
 };
 
 export type Passkey = {

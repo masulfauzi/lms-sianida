@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Modules\{{Module}}\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Http\Modules\{{Module}}\Models\{{Module}};
+use App\Http\Modules\{{Module}}\Requests\{{Module}}Request;
+use App\Http\Modules\{{Module}}\Services\{{Module}}Service;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class {{Module}}Controller extends Controller
+{
+    public function __construct(protected {{Module}}Service $service) {}
+
+    public function index(Request $request): Response
+    {
+        Gate::authorize('viewAny', {{Module}}::class);
+
+        return Inertia::render('{{Module}}::Index', [
+            'items' => $this->service->paginate($request->string('search')->toString()),
+            'can' => [
+                'create' => $request->user()?->can('create', {{Module}}::class) ?? false,
+            ],
+        ]);
+    }
+
+    public function store({{Module}}Request $request): RedirectResponse
+    {
+        Gate::authorize('create', {{Module}}::class);
+
+        /** @var array{name: string, description?: string|null} $data */
+        $data = $request->validated();
+        $this->service->create($data);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => '{{label}} berhasil ditambahkan.']);
+
+        return to_route('{{module}}.index');
+    }
+
+    public function update({{Module}}Request $request, {{Module}} ${{variable}}): RedirectResponse
+    {
+        Gate::authorize('update', ${{variable}});
+
+        /** @var array{name: string, description?: string|null} $data */
+        $data = $request->validated();
+        $this->service->update(${{variable}}, $data);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => '{{label}} berhasil diperbarui.']);
+
+        return to_route('{{module}}.index');
+    }
+
+    public function destroy({{Module}} ${{variable}}): RedirectResponse
+    {
+        Gate::authorize('delete', ${{variable}});
+
+        ${{variable}}->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => '{{label}} berhasil dihapus.']);
+
+        return to_route('{{module}}.index');
+    }
+}
