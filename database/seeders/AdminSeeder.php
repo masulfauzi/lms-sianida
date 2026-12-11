@@ -8,44 +8,47 @@ use Illuminate\Database\Seeder;
 use RuntimeException;
 
 /**
- * Membuat akun admin awal dari env SEED_ADMIN_NAME, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD.
- * Tidak ada kata sandi bawaan. Bila akun dengan email tersebut sudah ada, kata sandinya
- * tidak diubah; hanya peran admin yang dipastikan terpasang.
+ * Membuat akun admin awal (admin@mail.com, "Administrator").
+ *
+ * Kata sandi hanya dari env SEED_ADMIN_PASSWORD (config roles.seed_admin_password);
+ * tidak ada kata sandi bawaan. Idempoten: bila akun sudah ada, kata sandinya tidak
+ * diubah; hanya peran admin dan status email terverifikasi yang dipastikan.
  */
 class AdminSeeder extends Seeder
 {
+    public const string EMAIL = 'admin@mail.com';
+
+    public const string NAME = 'Administrator';
+
     public function run(): void
     {
-        /** @var array{name: string|null, email: string|null, password: string|null} $config */
-        $config = config('roles.seed_admin');
+        $password = (string) config('roles.seed_admin_password');
 
-        $email = trim((string) $config['email']);
-        $password = (string) $config['password'];
-
-        if ($email === '' || $password === '') {
+        if (trim($password) === '') {
             throw new RuntimeException(
-                'SEED_ADMIN_EMAIL dan SEED_ADMIN_PASSWORD wajib diisi di .env sebelum menjalankan AdminSeeder (tidak ada kata sandi bawaan).'
+                'SEED_ADMIN_PASSWORD belum diisi. Isi kata sandi admin awal di file .env '
+                .'(tidak ada kata sandi bawaan), lalu jalankan ulang seeder.'
             );
         }
 
-        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new RuntimeException("SEED_ADMIN_EMAIL [{$email}] bukan alamat email yang valid.");
-        }
-
-        $user = User::query()->where('email', strtolower($email))->first();
+        $user = User::query()->where('email', self::EMAIL)->first();
 
         if (! $user) {
             $user = new User;
             $user->forceFill([
-                'name' => $config['name'] ?: 'Administrator',
-                'email' => strtolower($email),
+                'name' => self::NAME,
+                'email' => self::EMAIL,
                 'password' => $password,
                 'email_verified_at' => now(),
             ])->save();
 
-            $this->command?->info("Admin awal {$user->email} dibuat.");
+            $this->command?->info('Admin awal '.self::EMAIL.' dibuat.');
         } else {
-            $this->command?->warn("Pengguna {$user->email} sudah ada; kata sandi tidak diubah.");
+            if ($user->email_verified_at === null) {
+                $user->forceFill(['email_verified_at' => now()])->save();
+            }
+
+            $this->command?->warn('Pengguna '.self::EMAIL.' sudah ada; kata sandi tidak diubah.');
         }
 
         $user->assignRole(Role::Admin->value);

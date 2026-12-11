@@ -2,14 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Actions\Fortify\CreateNewUser;
 use App\Enums\Role;
 use App\Models\User;
 use Database\Seeders\AdminSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use LogicException;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role as RoleModel;
@@ -45,45 +44,25 @@ class RolesAndPermissionsTest extends TestCase
         $this->assertDatabaseHas('permissions', ['name' => 'pengguna.lihat']);
     }
 
-    public function test_self_registered_users_get_no_role_by_default(): void
+    public function test_admin_seeder_fails_with_clear_message_when_password_is_empty(): void
     {
         $this->syncRolesAndPermissions();
+        config(['roles.seed_admin_password' => '']);
 
-        $this->post(route('register.store'), [
-            'name' => 'Pendaftar',
-            'email' => 'pendaftar@example.test',
-            'password' => 'password',
-            'password_confirmation' => 'password',
-        ])->assertRedirect(route('dashboard', absolute: false));
+        try {
+            $this->seed(AdminSeeder::class);
+            $this->fail('AdminSeeder seharusnya gagal tanpa SEED_ADMIN_PASSWORD.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('SEED_ADMIN_PASSWORD belum diisi', $e->getMessage());
+        }
 
-        $user = User::where('email', 'pendaftar@example.test')->sole();
-        $this->assertSame([], $user->getRoleNames()->all());
+        $this->assertSame(0, User::count());
     }
 
-    public function test_registration_role_can_only_be_siswa(): void
+    public function test_admin_seeder_fails_when_password_is_null(): void
     {
         $this->syncRolesAndPermissions();
-
-        config(['roles.registration_role' => 'siswa']);
-        $this->assertSame(Role::Siswa, CreateNewUser::registrationRole());
-
-        $user = (new CreateNewUser)->create([
-            'name' => 'Siswa Baru',
-            'email' => 'siswa@example.test',
-            'password' => 'password',
-            'password_confirmation' => 'password',
-        ]);
-        $this->assertSame(['siswa'], $user->getRoleNames()->all());
-
-        config(['roles.registration_role' => 'admin']);
-        $this->expectException(LogicException::class);
-        CreateNewUser::registrationRole();
-    }
-
-    public function test_admin_seeder_fails_without_credentials(): void
-    {
-        $this->syncRolesAndPermissions();
-        config(['roles.seed_admin' => ['name' => null, 'email' => 'admin@example.test', 'password' => null]]);
+        config(['roles.seed_admin_password' => null]);
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('SEED_ADMIN_PASSWORD');
@@ -91,22 +70,41 @@ class RolesAndPermissionsTest extends TestCase
         $this->seed(AdminSeeder::class);
     }
 
-    public function test_database_seeder_creates_roles_and_admin_from_env_config(): void
+    public function test_database_seeder_creates_admin_with_password_from_config(): void
     {
-        config(['roles.seed_admin' => [
-            'name' => 'Admin Sekolah',
-            'email' => 'Admin@Example.test',
-            'password' => 'sandi-dari-env-123',
-        ]]);
+        config(['roles.seed_admin_password' => 'sandi-uji-'.Str::random(12)]);
+        $password = config('roles.seed_admin_password');
 
         $this->seed(DatabaseSeeder::class);
         $this->seed(DatabaseSeeder::class); // idempoten
 
-        $admin = User::where('email', 'admin@example.test')->sole();
+        $admin = User::where('email', 'admin@mail.com')->sole();
+        $this->assertSame('Administrator', $admin->name);
         $this->assertTrue($admin->isAdmin());
         $this->assertTrue($admin->can('pengguna.hapus'));
         $this->assertNotNull($admin->email_verified_at);
-        $this->assertTrue(Hash::check('sandi-dari-env-123', $admin->password));
+        $this->assertTrue(Hash::check($password, $admin->password));
+        $this->assertSame(1, User::count());
+    }
+
+    public function test_admin_seeder_does_not_overwrite_existing_password(): void
+    {
+        $this->syncRolesAndPermissions();
+        $existing = User::factory()->unverified()->create([
+            'name' => 'Admin Lama',
+            'email' => 'admin@mail.com',
+            'password' => 'sandi-lama-'.Str::random(12),
+        ]);
+        $oldHash = $existing->password;
+
+        config(['roles.seed_admin_password' => 'sandi-baru-'.Str::random(12)]);
+        $this->seed(AdminSeeder::class);
+
+        $existing->refresh();
+        $this->assertSame($oldHash, $existing->password);
+        $this->assertSame('Admin Lama', $existing->name);
+        $this->assertTrue($existing->isAdmin());
+        $this->assertNotNull($existing->email_verified_at);
         $this->assertSame(1, User::count());
     }
 

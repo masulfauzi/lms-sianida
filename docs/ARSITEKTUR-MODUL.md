@@ -140,19 +140,25 @@ Memakai [spatie/laravel-permission](https://spatie.be/docs/laravel-permission).
 - Di kode: `$user->can('kelas.ubah')`, `$user->hasRole('guru')`, `$user->isAdmin()`.
 - Di frontend: `page.props.auth.roles`, `page.props.auth.permissions` (hanya untuk tampilan).
 
-### Pendaftaran mandiri
+### Tidak ada pendaftaran mandiri
 
-Pengguna yang mendaftar lewat `/register` **tidak mendapat peran apa pun**;
-mereka hanya bisa membuka dashboard sampai admin menetapkan perannya. Lewat
-`REGISTRATION_ROLE=siswa` di `.env` pendaftar bisa otomatis menjadi siswa;
-nilai lain (admin/guru) ditolak oleh `CreateNewUser::registrationRole()`.
+Fitur registrasi Fortify dimatikan: `/register` (GET maupun POST) mengembalikan
+404 dan tidak ada tautan pendaftaran di halaman mana pun. Akun guru, siswa, dan
+admin lain hanya dibuat oleh admin lewat modul Pengguna, sekaligus dengan
+perannya. (Pendaftaran _passkey_ di pengaturan keamanan adalah fitur lain dan
+tetap aktif.)
 
 ### Admin awal
 
-`Database\Seeders\AdminSeeder` membaca `SEED_ADMIN_NAME`, `SEED_ADMIN_EMAIL`,
-`SEED_ADMIN_PASSWORD`. Tidak ada kata sandi bawaan: seeder gagal bila email
-atau kata sandi kosong. Bila email sudah terdaftar, kata sandinya tidak diubah,
-hanya peran admin yang dipastikan. Setelah seeding, kosongkan kembali
+`Database\Seeders\AdminSeeder` membuat akun **admin@mail.com** bernama
+**Administrator** (konstanta di seeder). Kata sandinya hanya diambil dari
+`SEED_ADMIN_PASSWORD` di `.env` lewat `config('roles.seed_admin_password')`;
+tidak ada kata sandi bawaan dan seeder gagal dengan pesan jelas bila nilainya
+kosong. Seeder idempoten: bila akun sudah ada, kata sandi tidak diubah, hanya
+peran admin dan status email terverifikasi yang dipastikan.
+`DatabaseSeeder` menjalankan `RolePermissionSeeder` lalu `AdminSeeder`.
+Repositori ini publik, jadi jangan pernah menulis kata sandi asli di file yang
+di-commit. Setelah seeding, ganti kata sandi admin dan kosongkan kembali
 `SEED_ADMIN_PASSWORD` di `.env`.
 
 ### Pengaman admin

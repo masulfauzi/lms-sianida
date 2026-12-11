@@ -1,9 +1,13 @@
 # LMS Skanida
 
 Learning Management System (LMS) SMKN 2 Semarang. Saat ini berisi fondasi
-proyek: starter kit Vue resmi Laravel (login, registrasi, verifikasi email,
-2FA, passkey, pengaturan akun), arsitektur modul, peran admin/guru/siswa, dan
-modul Pengguna (manajemen akun oleh admin). Belum ada fitur pembelajaran.
+proyek: starter kit Vue resmi Laravel (login, verifikasi email, 2FA, passkey,
+pengaturan akun), arsitektur modul, peran admin/guru/siswa, dan modul Pengguna
+(manajemen akun oleh admin). Belum ada fitur pembelajaran.
+
+Tidak ada pendaftaran mandiri: `/register` dimatikan dan akun hanya dibuat oleh
+admin lewat modul Pengguna. Akun admin pertama dibuat oleh seeder (lihat di
+bawah).
 
 ## Arsitektur modul
 
@@ -43,11 +47,18 @@ docker compose run --rm app composer install
 docker compose run --rm app npm ci
 docker compose run --rm app php artisan key:generate
 docker compose run --rm app php artisan migrate
-# isi SEED_ADMIN_EMAIL dan SEED_ADMIN_PASSWORD di .env, lalu:
+# isi SEED_ADMIN_PASSWORD di .env, lalu:
 docker compose run --rm app php artisan db:seed
 docker compose run --rm app npm run build
 docker compose up -d
 ```
+
+`db:seed` membuat peran/permission dan akun admin awal **admin@mail.com**
+(nama Administrator) dengan kata sandi dari `SEED_ADMIN_PASSWORD`. Tanpa nilai
+itu seeder gagal (tidak ada kata sandi bawaan). Bila akun sudah ada, kata
+sandinya tidak diubah. Repositori ini publik: kata sandi hanya boleh ada di
+`.env` (tidak di-commit). Setelah login, segera ganti kata sandi lewat
+pengaturan akun dan kosongkan kembali `SEED_ADMIN_PASSWORD`.
 
 Buka <http://localhost:8000>. Setelah itu cukup:
 

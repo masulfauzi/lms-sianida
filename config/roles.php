@@ -43,32 +43,15 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Peran untuk pendaftaran mandiri
+    | Kata sandi admin awal
     |--------------------------------------------------------------------------
     |
-    | Pengguna yang mendaftar sendiri lewat /register TIDAK mendapat peran apa
-    | pun secara default; admin yang menetapkan perannya. Nilai yang diizinkan
-    | hanya null atau "siswa" (lihat App\Actions\Fortify\CreateNewUser),
-    | peran admin/guru tidak pernah bisa didapat lewat pendaftaran mandiri.
+    | Dibaca oleh Database\Seeders\AdminSeeder (email admin@mail.com, nama
+    | Administrator). Tidak ada kata sandi bawaan: seeder gagal bila
+    | SEED_ADMIN_PASSWORD kosong. Isi hanya di .env, jangan di file yang di-commit.
     |
     */
 
-    'registration_role' => env('REGISTRATION_ROLE') ?: null,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Akun admin awal
-    |--------------------------------------------------------------------------
-    |
-    | Dibaca oleh Database\Seeders\AdminSeeder. Tidak ada kata sandi bawaan:
-    | seeder gagal bila SEED_ADMIN_EMAIL atau SEED_ADMIN_PASSWORD kosong.
-    |
-    */
-
-    'seed_admin' => [
-        'name' => env('SEED_ADMIN_NAME') ?: 'Administrator',
-        'email' => env('SEED_ADMIN_EMAIL'),
-        'password' => env('SEED_ADMIN_PASSWORD'),
-    ],
+    'seed_admin_password' => env('SEED_ADMIN_PASSWORD'),
 
 ];
