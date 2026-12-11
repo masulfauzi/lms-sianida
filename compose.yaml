@@ -1,0 +1,20 @@
+name: lms-skanida
+
+services:
+    app:
+        build: .
+        image: lms-skanida-app:dev
+        container_name: lms-skanida-app
+        user: '1000:1000'
+        init: true
+        restart: unless-stopped
+        ports:
+            - '127.0.0.1:8000:8000'
+        volumes:
+            - .:/app
+        networks:
+            - dev-net
+
+networks:
+    dev-net:
+        external: true
