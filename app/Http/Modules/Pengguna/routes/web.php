@@ -13,4 +13,5 @@ Route::prefix('pengguna')->name('pengguna.')->group(function () {
     Route::put('/{user}', [UserController::class, 'update'])->name('update');
     Route::patch('/{user}/status', [UserController::class, 'updateStatus'])->name('status');
     Route::delete('/{user}', [UserController::class, 'destroy'])->name('destroy');
+    Route::patch('/{user}/restore', [UserController::class, 'restore'])->name('restore')->withTrashed();
 });

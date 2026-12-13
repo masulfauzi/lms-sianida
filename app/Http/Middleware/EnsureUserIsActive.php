@@ -11,6 +11,9 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Mengeluarkan pengguna yang akunnya dinonaktifkan admin, termasuk sesi yang sudah berjalan
  * dan login lewat passkey.
+ *
+ * Akun yang dihapus (soft delete) sudah tidak ditemukan oleh user provider sehingga sesinya
+ * otomatis menjadi tamu; pemeriksaan trashed() di sini hanya pengaman tambahan.
  */
 class EnsureUserIsActive
 {
@@ -18,7 +21,7 @@ class EnsureUserIsActive
     {
         $user = $request->user();
 
-        if ($user instanceof User && ! $user->isActive()) {
+        if ($user instanceof User && (! $user->isActive() || $user->trashed())) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

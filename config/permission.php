@@ -101,6 +101,9 @@ return [
          *
          * For example, this would be nice if your primary keys are all UUIDs. In
          * that case, name this `model_uuid`.
+         *
+         * LMS Skanida: nama kolom tetap `model_id`, tetapi bertipe UUID (lihat
+         * migration create_permission_tables) karena users memakai UUID.
          */
 
         'model_morph_key' => 'model_id',

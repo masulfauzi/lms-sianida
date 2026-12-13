@@ -3,6 +3,7 @@
 namespace App\Http\Modules\Pengguna\Requests;
 
 use App\Enums\Role;
+use App\Http\Modules\Pengguna\Rules\EmailNotHeldByDeletedUser;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,7 +36,7 @@ class UpdateUserRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->ignore($target->id)],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->withoutTrashed()->ignore($target->id), new EmailNotHeldByDeletedUser($target->id)],
             // Kosongkan bila kata sandi tidak diubah.
             'password' => ['nullable', 'string', Password::default(), 'confirmed'],
             'roles' => ['present', 'array'],

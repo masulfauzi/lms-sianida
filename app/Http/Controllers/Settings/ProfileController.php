@@ -60,6 +60,7 @@ class ProfileController extends Controller
 
         Auth::logout();
 
+        // Soft delete: akun bisa dipulihkan admin lewat modul Pengguna; sesi lain ikut diakhiri.
         $user->delete();
 
         $request->session()->invalidate();

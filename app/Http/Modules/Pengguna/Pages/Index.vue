@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Pencil, Plus, Power, Trash2 } from '@lucide/vue';
+import { Pencil, Plus, Power, RotateCcw, Trash2 } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
 import { ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -38,7 +38,7 @@ const props = defineProps<{
     users: Paginated<UserRow>;
     filters: { search: string; role: string | null; status: string | null };
     roles: RoleOption[];
-    can: { create: boolean };
+    can: { create: boolean; viewTrashed: boolean };
 }>();
 
 const search = ref(props.filters.search);
@@ -82,6 +82,21 @@ function toggleStatus(user: UserRow): void {
         { active: !user.active },
         { preserveScroll: true, onError: showErrors },
     );
+}
+
+function restore(user: UserRow): void {
+    router.patch(
+        UserController.restore(user.id).url,
+        {},
+        { preserveScroll: true, onError: showErrors },
+    );
+}
+
+function formatDate(value: string): string {
+    return new Date(value).toLocaleString('id-ID', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    });
 }
 
 const deleting = ref<UserRow | null>(null);
@@ -148,6 +163,9 @@ function confirmDelete(): void {
                     <SelectItem value="all">Semua status</SelectItem>
                     <SelectItem value="active">Aktif</SelectItem>
                     <SelectItem value="inactive">Nonaktif</SelectItem>
+                    <SelectItem v-if="can.viewTrashed" value="deleted">
+                        Terhapus
+                    </SelectItem>
                 </SelectContent>
             </Select>
         </div>
@@ -201,7 +219,19 @@ function confirmDelete(): void {
                             </div>
                         </td>
                         <td class="px-4 py-3">
+                            <div
+                                v-if="user.deleted_at"
+                                class="flex flex-col gap-1"
+                            >
+                                <Badge variant="destructive" class="w-fit">
+                                    Terhapus
+                                </Badge>
+                                <span class="text-xs text-muted-foreground">
+                                    {{ formatDate(user.deleted_at) }}
+                                </span>
+                            </div>
                             <Badge
+                                v-else
                                 :variant="
                                     user.active ? 'outline' : 'destructive'
                                 "
@@ -246,6 +276,15 @@ function confirmDelete(): void {
                                     @click="deleting = user"
                                 >
                                     <Trash2 />
+                                </Button>
+                                <Button
+                                    v-if="user.can.restore"
+                                    variant="ghost"
+                                    size="icon"
+                                    :aria-label="`Pulihkan ${user.name}`"
+                                    @click="restore(user)"
+                                >
+                                    <RotateCcw />
                                 </Button>
                             </div>
                         </td>
@@ -295,8 +334,9 @@ function confirmDelete(): void {
                     <DialogTitle>Hapus pengguna?</DialogTitle>
                     <DialogDescription>
                         Akun {{ deleting?.name }} ({{ deleting?.email }}) akan
-                        dihapus permanen. Pertimbangkan menonaktifkan akun bila
-                        datanya masih dibutuhkan.
+                        dihapus dan langsung dikeluarkan dari semua sesi. Data
+                        akun tetap disimpan dan dapat dipulihkan admin dari
+                        daftar &ldquo;Terhapus&rdquo;.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter class="gap-2">

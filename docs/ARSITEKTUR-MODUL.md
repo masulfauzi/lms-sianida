@@ -107,6 +107,56 @@ hilang (tabel di database tetap ada; buat migration penghapusan bila perlu).
    `UserService`); teks untuk pengguna dalam bahasa Indonesia.
 7. Komponen UI memakai `resources/js/components/ui` (shadcn-vue bawaan starter kit).
 
+## Konvensi tabel domain (UUID, soft delete)
+
+Ringkasan aturan dari `docs/RENCANA-LMS.md` dan alat bantunya di core:
+
+- **Model**: pakai trait `App\Models\Concerns\IsDomainModel` (= `HasUuids` UUID v7 +
+  `CascadesSoftDeletes`, yang sudah memuat `SoftDeletes`; jangan tambahkan `SoftDeletes` lagi).
+  `App\Models\User` juga memakainya.
+- **Migration**: `$table->uuid('id')->primary()`, `$table->softDeletes()`, foreign key ke
+  tabel domain/`users` dengan `foreignUuid('x_id')->constrained(...)->restrictOnDelete()`.
+- **Unik untuk data aktif**: `$table->uniqueActive('kolom')` atau
+  `$table->uniqueActive(['course_id', 'user_id'])` (macro dari
+  `App\Support\Database\UniqueActive`). Macro menambah kolom generated virtual
+  `not_deleted` (`CASE WHEN deleted_at IS NULL THEN 1 ELSE NULL END`, sekali per tabel) dan
+  index unik `(kolom..., not_deleted)`. Teruji di MySQL 8.4 dan SQLite. Validasi Form Request
+  memakai `Rule::unique(Model::class)->withoutTrashed()`. Bila data yang sama dimasukkan lagi
+  (mis. anggota course), service memulihkan baris lama alih-alih membuat baris baru.
+- **Hapus berantai**: di model induk, kembalikan nama relasi HasMany/HasOne/MorphMany/MorphOne
+  dari `cascadeSoftDeletes()`:
+
+    ```php
+    public function cascadeSoftDeletes(): array
+    {
+        return ['sections', 'members'];
+    }
+    ```
+
+    `delete()` men-soft-delete induk dan semua turunan (berulang ke cucu) dalam satu transaksi
+    dengan `deleted_at` yang sama; `restore()` hanya memulihkan turunan yang `deleted_at`-nya
+    sama dengan induk. Turunan yang dihapus lebih dulu tetap terhapus. `forceDelete()` tidak
+    berantai dan ditolak foreign key bila masih ada turunan. Presisi `deleted_at` adalah detik.
+    Paket pihak ketiga tidak dipakai karena `askedio/laravel-soft-cascade` memulihkan semua
+    turunan terhapus tanpa melihat timestamp, sementara paket lain tidak mendukung restore atau
+    Laravel 13.
+
+- **Dikecualikan** (tetap `id()` bigint, tanpa soft delete): tabel sistem bawaan, `passkeys`,
+  dan tabel Spatie. Kolom yang merujuk user tetap UUID (`sessions.user_id`,
+  `passkeys.user_id`, `model_has_roles.model_id`, `model_has_permissions.model_id`).
+- **Frontend**: id bertipe `string`; Wayfinder menerima UUID apa adanya
+  (`UserController.edit(user.id)`).
+
+### Pengguna terhapus
+
+Menghapus pengguna (modul Pengguna atau "hapus akun" di pengaturan profil) adalah soft delete:
+peran tetap tersimpan, semua sesi di tabel `sessions` dihapus, dan token "ingat saya" diganti.
+Akun terhapus tidak bisa login (kata sandi, sesi lama, cookie "ingat saya", maupun passkey).
+Admin dengan permission `pengguna.pulihkan` melihatnya lewat filter status **Terhapus** dan
+dapat memulihkannya; akun admin hanya bisa dipulihkan oleh admin. Pemulihan ditolak bila
+email-nya kini dipakai akun aktif lain. Membuat akun baru atau mengganti email ke email milik
+akun terhapus ditolak dengan arahan untuk memulihkan akun lama (tidak dibuat baris kedua).
+
 ## Membuat modul baru
 
 ```bash
@@ -115,7 +165,9 @@ php artisan make:module Kelas --group=Akademik
 
 Generator membuat kerangka lengkap: module.json, route, controller, request,
 model, policy, service, `Pages/Index.vue`, migration, factory, seeder, dan
-feature test. Langkah berikutnya:
+feature test. Kerangka sudah mengikuti konvensi tabel domain: model memakai
+`IsDomainModel`, migration memakai UUID + `softDeletes()` + `uniqueActive('name')`,
+dan test memeriksa UUID, soft delete, serta keunikan data aktif. Langkah berikutnya:
 
 1. Sesuaikan migration, model, request, dan halaman.
 2. Isi `roles` di module.json bila guru/siswa perlu akses.
@@ -171,4 +223,8 @@ di-commit. Setelah seeding, ganti kata sandi admin dan kosongkan kembali
 - hanya admin yang boleh memberi/mencabut peran admin atau mengubah akun admin.
 
 Akun yang dinonaktifkan (`users.deactivated_at`) otomatis dikeluarkan oleh
-middleware `EnsureUserIsActive` pada request berikutnya.
+middleware `EnsureUserIsActive` pada request berikutnya. Admin yang terhapus
+(soft delete) tidak dihitung sebagai admin aktif.
+
+`AdminSeeder` gagal dengan pesan jelas bila admin@mail.com sudah di-soft-delete:
+akun tidak dibuat ulang sebagai baris kedua dan tidak dipulihkan diam-diam.

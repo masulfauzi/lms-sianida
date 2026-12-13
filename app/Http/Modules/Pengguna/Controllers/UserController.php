@@ -30,6 +30,10 @@ class UserController extends Controller
             'status' => $request->string('status')->toString() ?: null,
         ];
 
+        if ($filters['status'] === 'deleted') {
+            Gate::authorize('viewTrashed', User::class);
+        }
+
         $users = $this->users
             ->paginate($filters['search'], $filters['role'], $filters['status'])
             ->through(fn (User $user) => [
@@ -38,12 +42,14 @@ class UserController extends Controller
                 'email' => $user->email,
                 'roles' => $user->roles->pluck('name')->values()->all(),
                 'active' => $user->isActive(),
+                'deleted_at' => $user->deleted_at?->toIso8601String(),
                 'email_verified' => $user->email_verified_at !== null,
                 'is_self' => $actor->is($user),
                 'can' => [
-                    'update' => $actor->can('update', $user),
-                    'updateStatus' => $actor->can('updateStatus', $user),
+                    'update' => ! $user->trashed() && $actor->can('update', $user),
+                    'updateStatus' => ! $user->trashed() && $actor->can('updateStatus', $user),
                     'delete' => $actor->can('delete', $user),
+                    'restore' => $actor->can('restore', $user),
                 ],
             ]);
 
@@ -53,6 +59,7 @@ class UserController extends Controller
             'roles' => $this->roleOptions(),
             'can' => [
                 'create' => $actor->can('create', User::class),
+                'viewTrashed' => $actor->can('viewTrashed', User::class),
             ],
         ]);
     }
@@ -142,6 +149,17 @@ class UserController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil dihapus.']);
 
         return to_route('pengguna.index');
+    }
+
+    public function restore(User $user): RedirectResponse
+    {
+        Gate::authorize('restore', $user);
+
+        $this->users->restore($user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengguna berhasil dipulihkan.']);
+
+        return back();
     }
 
     /**

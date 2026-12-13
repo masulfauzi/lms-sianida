@@ -23,7 +23,11 @@
             "label": "Ubah pengguna, peran & status aktif",
             "roles": ["admin"]
         },
-        "pengguna.hapus": { "label": "Hapus pengguna", "roles": ["admin"] }
+        "pengguna.hapus": { "label": "Hapus pengguna", "roles": ["admin"] },
+        "pengguna.pulihkan": {
+            "label": "Lihat & pulihkan pengguna terhapus",
+            "roles": ["admin"]
+        }
     },
     "policies": {
         "App\\Models\\User": "App\\Http\\Modules\\Pengguna\\Policies\\UserPolicy"

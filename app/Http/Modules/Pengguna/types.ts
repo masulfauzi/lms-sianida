@@ -6,22 +6,25 @@ export type RoleOption = {
 };
 
 export type UserRow = {
-    id: number;
+    id: string;
     name: string;
     email: string;
     roles: RoleName[];
     active: boolean;
+    /** ISO 8601; terisi bila akun sudah dihapus (soft delete). */
+    deleted_at: string | null;
     email_verified: boolean;
     is_self: boolean;
     can: {
         update: boolean;
         updateStatus: boolean;
         delete: boolean;
+        restore: boolean;
     };
 };
 
 export type EditableUser = {
-    id: number;
+    id: string;
     name: string;
     email: string;
     roles: RoleName[];

@@ -13,6 +13,10 @@ use RuntimeException;
  * Kata sandi hanya dari env SEED_ADMIN_PASSWORD (config roles.seed_admin_password);
  * tidak ada kata sandi bawaan. Idempoten: bila akun sudah ada, kata sandinya tidak
  * diubah; hanya peran admin dan status email terverifikasi yang dipastikan.
+ *
+ * Bila akun itu sudah dihapus (soft delete), seeder gagal dengan pesan jelas: akun tidak
+ * dibuat ulang sebagai baris kedua dan tidak dipulihkan diam-diam (penghapusan admin bisa
+ * disengaja). Pulihkan lewat modul Pengguna (filter "Terhapus") bila memang dibutuhkan.
  */
 class AdminSeeder extends Seeder
 {
@@ -31,7 +35,15 @@ class AdminSeeder extends Seeder
             );
         }
 
-        $user = User::query()->where('email', self::EMAIL)->first();
+        $user = User::withTrashed()->where('email', self::EMAIL)->first();
+
+        if ($user?->trashed()) {
+            throw new RuntimeException(
+                'Akun '.self::EMAIL.' sudah dihapus (soft delete) dan tidak dibuat ulang. '
+                .'Pulihkan akun itu lewat menu Pengguna (filter "Terhapus") oleh admin lain, '
+                .'atau hapus permanen barisnya secara sadar sebelum menjalankan seeder lagi.'
+            );
+        }
 
         if (! $user) {
             $user = new User;

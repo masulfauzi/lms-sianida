@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use App\Models\Concerns\IsDomainModel;
+use App\Support\Database\UniqueActive;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,13 +14,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
- * @property int $id
+ * @property string $id
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -30,13 +34,32 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $deactivated_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', UniqueActive::COLUMN])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasFactory, HasRoles, IsDomainModel, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * Akun yang di-soft-delete langsung kehilangan semua sesi dan token "ingat saya".
+     * (Login baru sudah ditolak karena user provider tidak menemukan akun terhapus.)
+     */
+    protected static function booted(): void
+    {
+        static::softDeleted(function (User $user) {
+            if (config('session.driver') === 'database') {
+                DB::connection(config('session.connection'))
+                    ->table((string) config('session.table', 'sessions'))
+                    ->where('user_id', $user->getKey())
+                    ->delete();
+            }
+
+            $user->forceFill(['remember_token' => Str::random(60)])->saveQuietly();
+        });
+    }
 
     /**
      * Get the attributes that should be cast.

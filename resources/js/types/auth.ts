@@ -1,5 +1,6 @@
 export type User = {
-    id: number;
+    /** UUID v7. */
+    id: string;
     name: string;
     email: string;
     avatar?: string;

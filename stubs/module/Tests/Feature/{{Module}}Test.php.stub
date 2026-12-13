@@ -5,6 +5,7 @@ namespace App\Http\Modules\{{Module}}\Tests\Feature;
 use App\Enums\Role;
 use App\Http\Modules\{{Module}}\Models\{{Module}};
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\InteractsWithRoles;
 use Tests\TestCase;
@@ -55,6 +56,7 @@ class {{Module}}Test extends TestCase
 
         ${{variable}} = {{Module}}::query()->sole();
         $this->assertSame('Data awal', ${{variable}}->name);
+        $this->assertTrue(Str::isUuid(${{variable}}->id));
 
         $this->actingAs($admin)
             ->put(route('{{module}}.update', ${{variable}}), ['name' => 'Data baru'])
@@ -64,6 +66,25 @@ class {{Module}}Test extends TestCase
         $this->actingAs($admin)
             ->delete(route('{{module}}.destroy', ${{variable}}))
             ->assertRedirect(route('{{module}}.index'));
-        $this->assertModelMissing(${{variable}});
+        // Hapus = soft delete.
+        $this->assertSoftDeleted(${{variable}});
+    }
+
+    public function test_name_is_unique_among_active_rows_only(): void
+    {
+        $admin = $this->userWithRole(Role::Admin);
+        $lama = {{Module}}::factory()->create(['name' => 'Sama']);
+
+        $this->actingAs($admin)
+            ->post(route('{{module}}.store'), ['name' => 'Sama'])
+            ->assertSessionHasErrors('name');
+
+        $lama->delete();
+
+        $this->actingAs($admin)
+            ->post(route('{{module}}.store'), ['name' => 'Sama'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(1, {{Module}}::query()->where('name', 'Sama')->count());
+        $this->assertSame(2, {{Module}}::withTrashed()->where('name', 'Sama')->count());
     }
 }

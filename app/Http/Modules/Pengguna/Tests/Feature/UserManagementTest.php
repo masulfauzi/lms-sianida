@@ -6,9 +6,12 @@ use App\Enums\Role;
 use App\Models\User;
 use App\Services\AdminSafeguard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role as RoleModel;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\Concerns\InteractsWithRoles;
 use Tests\TestCase;
 
@@ -78,6 +81,7 @@ class UserManagementTest extends TestCase
             $this->actingAs($user)->put(route('pengguna.update', $target), $this->payload(['email' => $target->email, 'roles' => ['admin']]))->assertForbidden();
             $this->actingAs($user)->patch(route('pengguna.status', $target), ['active' => false])->assertForbidden();
             $this->actingAs($user)->delete(route('pengguna.destroy', $target))->assertForbidden();
+            $this->actingAs($user)->get(route('pengguna.index', ['status' => 'deleted']))->assertForbidden();
         }
 
         $this->assertFalse($target->refresh()->isAdmin());
@@ -273,8 +277,144 @@ class UserManagementTest extends TestCase
         $this->actingAs($this->admin)->delete(route('pengguna.destroy', $siswa))->assertRedirect(route('pengguna.index'));
         $this->actingAs($this->admin)->delete(route('pengguna.destroy', $otherAdmin))->assertRedirect(route('pengguna.index'));
 
-        $this->assertModelMissing($siswa);
-        $this->assertModelMissing($otherAdmin);
+        $this->assertSoftDeleted($siswa);
+        $this->assertSoftDeleted($otherAdmin);
+        // Peran disimpan agar ikut kembali saat dipulihkan.
+        $this->assertTrue(User::withTrashed()->findOrFail($siswa->id)->hasRole('siswa'));
         $this->assertSame(1, app(AdminSafeguard::class)->activeAdminCount());
+    }
+
+    public function test_admin_sees_deleted_users_and_can_restore_them_with_roles(): void
+    {
+        $siswa = $this->userWithRole(Role::Siswa, ['name' => 'Sinta Siswa']);
+        $this->userWithRole(Role::Guru, ['name' => 'Gilang Guru']);
+        $siswa->delete();
+
+        $this->actingAs($this->admin)
+            ->get(route('pengguna.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('can.viewTrashed', true)
+                ->where('users.data', fn (Collection $rows) => ! $rows->contains('name', 'Sinta Siswa')));
+
+        $this->actingAs($this->admin)
+            ->get(route('pengguna.index', ['status' => 'deleted']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('users.data', 1)
+                ->where('users.data.0.id', $siswa->id)
+                ->where('users.data.0.deleted_at', fn ($value) => is_string($value))
+                ->where('users.data.0.can.restore', true)
+                ->where('users.data.0.can.update', false)
+                ->where('users.data.0.can.updateStatus', false)
+                ->where('users.data.0.can.delete', false));
+
+        $this->actingAs($this->admin)
+            ->patch(route('pengguna.restore', $siswa->id))
+            ->assertSessionHasNoErrors();
+
+        $restored = User::findOrFail($siswa->id);
+        $this->assertTrue($restored->hasRole('siswa'));
+    }
+
+    public function test_deleted_users_are_not_reachable_through_other_actions(): void
+    {
+        $siswa = $this->userWithRole(Role::Siswa);
+        $siswa->delete();
+
+        $this->actingAs($this->admin)->get(route('pengguna.edit', $siswa->id))->assertNotFound();
+        $this->actingAs($this->admin)->patch(route('pengguna.status', $siswa->id), ['active' => false])->assertNotFound();
+        $this->actingAs($this->admin)->delete(route('pengguna.destroy', $siswa->id))->assertNotFound();
+    }
+
+    public function test_restore_requires_permission_and_a_deleted_target(): void
+    {
+        $siswa = $this->userWithRole(Role::Siswa);
+        $deletedAdmin = $this->userWithRole(Role::Admin);
+        $siswa->delete();
+        $deletedAdmin->delete();
+
+        foreach ([Role::Guru, Role::Siswa, null] as $role) {
+            $this->actingAs($this->userWithRole($role))->patch(route('pengguna.restore', $siswa->id))->assertForbidden();
+        }
+
+        // Pengelola non-admin dengan pengguna.pulihkan: boleh siswa, tidak boleh admin.
+        $manager = $this->userWithRole(Role::Guru);
+        $manager->givePermissionTo(['pengguna.lihat', 'pengguna.pulihkan']);
+        $this->actingAs($manager)->patch(route('pengguna.restore', $deletedAdmin->id))->assertForbidden();
+        $this->actingAs($manager)->patch(route('pengguna.restore', $siswa->id))->assertSessionHasNoErrors();
+
+        // Pengguna yang tidak terhapus tidak bisa "dipulihkan".
+        $this->actingAs($this->admin)->patch(route('pengguna.restore', $siswa->id))->assertForbidden();
+
+        $this->assertNotSoftDeleted($siswa);
+        $this->assertSoftDeleted($deletedAdmin);
+    }
+
+    public function test_admin_without_restore_permission_cannot_view_or_restore_deleted_users(): void
+    {
+        $siswa = $this->userWithRole(Role::Siswa);
+        $siswa->delete();
+        RoleModel::findByName(Role::Admin->value)->revokePermissionTo('pengguna.pulihkan');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->admin->refresh();
+
+        $this->actingAs($this->admin)->get(route('pengguna.index', ['status' => 'deleted']))->assertForbidden();
+        $this->actingAs($this->admin)->patch(route('pengguna.restore', $siswa->id))->assertForbidden();
+        $this->assertSoftDeleted($siswa);
+    }
+
+    public function test_restore_is_refused_when_email_is_used_by_another_active_user(): void
+    {
+        $old = $this->userWithRole(Role::Siswa, ['email' => 'sama@example.test']);
+        $old->delete();
+        // Bisa terjadi lewat data lama/impor: database hanya menjaga keunikan di antara akun aktif.
+        $this->userWithRole(Role::Siswa, ['email' => 'sama@example.test']);
+
+        $this->actingAs($this->admin)
+            ->patch(route('pengguna.restore', $old->id))
+            ->assertSessionHasErrors('user');
+
+        $this->assertSoftDeleted($old);
+    }
+
+    public function test_creating_or_renaming_to_an_email_of_a_deleted_user_points_to_restore(): void
+    {
+        $old = $this->userWithRole(Role::Siswa, ['email' => 'budi@example.test']);
+        $old->delete();
+
+        $this->actingAs($this->admin)
+            ->post(route('pengguna.store'), $this->payload())
+            ->assertSessionHasErrors(['email' => 'Email ini milik pengguna yang sudah dihapus. Pulihkan akun tersebut dari daftar "Terhapus".']);
+        $this->assertSame(1, User::withTrashed()->where('email', 'budi@example.test')->count());
+
+        $other = $this->userWithRole(Role::Guru);
+        $this->actingAs($this->admin)
+            ->put(route('pengguna.update', $other), $this->payload(['password' => '', 'password_confirmation' => '']))
+            ->assertSessionHasErrors('email');
+
+        // Email akun aktif lain tetap ditolak dengan pesan unik biasa.
+        $this->actingAs($this->admin)
+            ->post(route('pengguna.store'), $this->payload(['email' => $other->email]))
+            ->assertSessionHasErrors('email');
+    }
+
+    public function test_deleted_admins_do_not_count_as_active_admins(): void
+    {
+        $other = $this->userWithRole(Role::Admin);
+        $this->actingAs($this->admin)->delete(route('pengguna.destroy', $other))->assertSessionHasNoErrors();
+
+        $this->assertTrue(app(AdminSafeguard::class)->isLastActiveAdmin($this->admin));
+
+        // Admin yang dipulihkan kembali dihitung.
+        $this->actingAs($this->admin)->patch(route('pengguna.restore', $other->id))->assertSessionHasNoErrors();
+        $this->assertSame(2, app(AdminSafeguard::class)->activeAdminCount());
+    }
+
+    public function test_deleted_user_is_logged_out_on_next_request(): void
+    {
+        $siswa = $this->userWithRole(Role::Siswa);
+        $this->actingAs($this->admin)->delete(route('pengguna.destroy', $siswa))->assertSessionHasNoErrors();
+
+        $this->assertNull(auth()->guard('web')->getProvider()->retrieveById($siswa->id));
     }
 }

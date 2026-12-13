@@ -8,6 +8,7 @@ use App\Services\AdminSafeguard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class UserService
 {
@@ -25,6 +26,7 @@ class UserService
                 ->orWhere('email', 'like', "%{$search}%")))
             ->when($role === 'none', fn (Builder $query) => $query->doesntHave('roles'))
             ->when($role !== null && in_array($role, Role::values(), true), fn (Builder $query) => $query->role($role))
+            ->when($status === 'deleted', fn (Builder $query) => $query->onlyTrashed())
             ->when($status === 'active', fn (Builder $query) => $query->whereNull('deactivated_at'))
             ->when($status === 'inactive', fn (Builder $query) => $query->whereNotNull('deactivated_at'))
             ->orderBy('name')
@@ -94,6 +96,9 @@ class UserService
         });
     }
 
+    /**
+     * Soft delete: data akun tetap ada dan bisa dipulihkan; sesi akun ikut diakhiri (lihat User::booted()).
+     */
     public function delete(User $actor, User $user): void
     {
         DB::transaction(function () use ($actor, $user) {
@@ -101,6 +106,30 @@ class UserService
             $this->safeguard->ensureCanRemove($actor, $user);
 
             $user->delete();
+        });
+    }
+
+    /**
+     * Pulihkan akun terhapus beserta perannya. Status nonaktif (deactivated_at) tidak diubah.
+     *
+     * @throws ValidationException bila email akun sudah dipakai akun aktif lain.
+     */
+    public function restore(User $user): void
+    {
+        DB::transaction(function () use ($user) {
+            $taken = User::query()
+                ->where('email', $user->email)
+                ->whereKeyNot($user->getKey())
+                ->lockForUpdate()
+                ->exists();
+
+            if ($taken) {
+                throw ValidationException::withMessages([
+                    'user' => "Email {$user->email} sudah dipakai pengguna aktif lain. Ubah email pengguna itu terlebih dahulu.",
+                ]);
+            }
+
+            $user->restore();
         });
     }
 

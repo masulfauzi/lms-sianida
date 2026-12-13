@@ -44,9 +44,31 @@ class UserPolicy
         return $this->update($user, $target) && ! $user->is($target);
     }
 
+    /**
+     * Melihat daftar pengguna terhapus (soft delete).
+     */
+    public function viewTrashed(User $user): bool
+    {
+        return $user->can('pengguna.lihat') && $user->can('pengguna.pulihkan');
+    }
+
+    /**
+     * Memulihkan pengguna terhapus; akun admin hanya boleh dipulihkan oleh admin.
+     */
+    public function restore(User $user, User $target): bool
+    {
+        return $user->can('pengguna.pulihkan')
+            && $target->trashed()
+            && (! $target->isAdmin() || $user->isAdmin());
+    }
+
+    /**
+     * Hapus = soft delete; akun bisa dipulihkan lewat restore().
+     */
     public function delete(User $user, User $target): bool
     {
         return $user->can('pengguna.hapus')
+            && ! $target->trashed()
             && ! $user->is($target)
             && (! $target->isAdmin() || $user->isAdmin());
     }

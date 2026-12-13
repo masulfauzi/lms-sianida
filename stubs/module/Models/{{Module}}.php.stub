@@ -3,6 +3,7 @@
 namespace App\Http\Modules\{{Module}}\Models;
 
 use App\Http\Modules\{{Module}}\Database\Factories\{{Module}}Factory;
+use App\Models\Concerns\IsDomainModel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -11,11 +12,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * @property int $id
+ * @property string $id
  * @property string $name
  * @property string|null $description
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  */
 #[Table('{{table}}')]
 #[Fillable(['name', 'description'])]
@@ -23,5 +25,16 @@ use Illuminate\Support\Carbon;
 class {{Module}} extends Model
 {
     /** @use HasFactory<{{Module}}Factory> */
-    use HasFactory;
+    use HasFactory, IsDomainModel;
+
+    /**
+     * Relasi turunan (HasMany/HasOne) yang ikut di-soft-delete dan dipulihkan bersama model ini.
+     * Model turunan juga harus memakai IsDomainModel.
+     *
+     * @return list<string>
+     */
+    public function cascadeSoftDeletes(): array
+    {
+        return [];
+    }
 }

@@ -63,6 +63,27 @@ class MakeModuleCommandTest extends TestCase
         $this->assertStringContainsString("Schema::create('mata_pelajaran'", (string) file_get_contents($migrations[0]));
         $this->assertStringContainsString('{{ item.name }}', (string) file_get_contents($module.'/Pages/Index.vue'));
 
+        // Konvensi tabel domain: UUID + soft delete + unik-aktif + cascade.
+        $migration = (string) file_get_contents($migrations[0]);
+        $this->assertStringContainsString("\$table->uuid('id')->primary();", $migration);
+        $this->assertStringContainsString('$table->softDeletes();', $migration);
+        $this->assertStringContainsString("\$table->uniqueActive('name');", $migration);
+        $this->assertStringNotContainsString('$table->id();', $migration);
+
+        $model = (string) file_get_contents($module.'/Models/MataPelajaran.php');
+        $this->assertStringContainsString('use App\Models\Concerns\IsDomainModel;', $model);
+        $this->assertStringContainsString('use HasFactory, IsDomainModel;', $model);
+        $this->assertStringContainsString('@property string $id', $model);
+        $this->assertStringContainsString('public function cascadeSoftDeletes(): array', $model);
+
+        $this->assertStringContainsString('->withoutTrashed()', (string) file_get_contents($module.'/Requests/MataPelajaranRequest.php'));
+        $this->assertStringContainsString('id: string;', (string) file_get_contents($module.'/Pages/Index.vue'));
+
+        $test = (string) file_get_contents($module.'/Tests/Feature/MataPelajaranTest.php');
+        $this->assertStringContainsString('$this->assertSoftDeleted($mataPelajaran);', $test);
+        $this->assertStringContainsString('Str::isUuid($mataPelajaran->id)', $test);
+        $this->assertStringContainsString('test_name_is_unique_among_active_rows_only', $test);
+
         // Tidak boleh ada placeholder stub yang tertinggal.
         foreach ((new Filesystem)->allFiles($module) as $file) {
             $this->assertDoesNotMatchRegularExpression('/\{\{[A-Za-z]+\}\}/', $file->getContents(), $file->getRelativePathname());

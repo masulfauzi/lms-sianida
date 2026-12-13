@@ -14,7 +14,7 @@ trait ProfileValidationRules
      *
      * @return array<string, array<int, Unique|ValidationRule|array<mixed>|string>>
      */
-    protected function profileRules(?int $userId = null): array
+    protected function profileRules(?string $userId = null): array
     {
         return [
             'name' => $this->nameRules(),
@@ -37,8 +37,10 @@ trait ProfileValidationRules
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
-    protected function emailRules(?int $userId = null): array
+    protected function emailRules(?string $userId = null): array
     {
+        // Sengaja juga memeriksa akun terhapus (soft delete): email akun terhapus tidak boleh
+        // diambil alih agar akun itu tetap bisa dipulihkan.
         return [
             'required',
             'string',

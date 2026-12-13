@@ -2,8 +2,10 @@
 
 namespace App\Http\Modules\{{Module}}\Requests;
 
+use App\Http\Modules\{{Module}}\Models\{{Module}};
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class {{Module}}Request extends FormRequest
 {
@@ -20,8 +22,14 @@ class {{Module}}Request extends FormRequest
      */
     public function rules(): array
     {
+        $current = $this->route('{{variable}}');
+
         return [
-            'name' => ['required', 'string', 'max:255'],
+            // Unik di antara data aktif, sama seperti index uniqueActive di migration.
+            'name' => [
+                'required', 'string', 'max:255',
+                Rule::unique({{Module}}::class)->withoutTrashed()->ignore($current instanceof {{Module}} ? $current->id : null),
+            ],
             'description' => ['nullable', 'string', 'max:2000'],
         ];
     }

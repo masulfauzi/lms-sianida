@@ -108,6 +108,26 @@ class RolesAndPermissionsTest extends TestCase
         $this->assertSame(1, User::count());
     }
 
+    public function test_admin_seeder_refuses_to_recreate_soft_deleted_admin(): void
+    {
+        $this->syncRolesAndPermissions();
+        $deleted = User::factory()->create(['email' => AdminSeeder::EMAIL]);
+        $deleted->delete();
+
+        config(['roles.seed_admin_password' => 'sandi-baru-'.Str::random(12)]);
+
+        try {
+            $this->seed(AdminSeeder::class);
+            $this->fail('AdminSeeder seharusnya gagal bila admin@mail.com sudah dihapus.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('sudah dihapus', $e->getMessage());
+        }
+
+        // Tidak ada baris kedua dan akun lama tidak dipulihkan diam-diam.
+        $this->assertSame(1, User::withTrashed()->where('email', AdminSeeder::EMAIL)->count());
+        $this->assertSoftDeleted($deleted);
+    }
+
     public function test_admin_cannot_delete_own_account_from_profile_settings(): void
     {
         $this->syncRolesAndPermissions();

@@ -4,6 +4,7 @@ namespace App\Http\Modules\Pengguna\Requests;
 
 use App\Concerns\PasswordValidationRules;
 use App\Enums\Role;
+use App\Http\Modules\Pengguna\Rules\EmailNotHeldByDeletedUser;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -32,7 +33,7 @@ class StoreUserRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)->withoutTrashed(), new EmailNotHeldByDeletedUser],
             'password' => $this->passwordRules(),
             'roles' => ['present', 'array'],
             'roles.*' => ['string', 'distinct', Rule::in(Role::values())],
