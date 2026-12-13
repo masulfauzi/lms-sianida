@@ -16,7 +16,7 @@ use Illuminate\Support\Fluent;
  * terhapus bernilai NULL, dan NULL tidak pernah bentrok di index unik MySQL
  * maupun SQLite.
  *
- * Pemakaian di migration (setelah `softDeletes()`):
+ * Pemakaian di migration (setelah `softDeletes(precision: 6)`):
  *
  *     $table->uniqueActive('email');
  *     $table->uniqueActive(['course_id', 'user_id']);

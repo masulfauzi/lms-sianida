@@ -52,7 +52,8 @@ class CascadeSoftDeletesTest extends TestCase
 
     protected function deletedAt(Model $model): ?string
     {
-        return $model->newQueryWithoutScopes()->whereKey($model->getKey())->value('deleted_at');
+        // Nilai mentah dari database (bukan atribut model yang di-cast).
+        return $model->newQueryWithoutScopes()->toBase()->where($model->getKeyName(), $model->getKey())->value('deleted_at');
     }
 
     public function test_domain_models_get_uuid_v7_keys(): void
@@ -72,7 +73,7 @@ class CascadeSoftDeletesTest extends TestCase
 
         foreach ([$parent, $a, $b, $grandchild, $note] as $model) {
             $this->assertSoftDeleted($model);
-            $this->assertSame('2026-12-01 08:00:00', $this->deletedAt($model));
+            $this->assertSame('2026-12-01 08:00:00.000000', $this->deletedAt($model));
         }
     }
 
@@ -86,7 +87,7 @@ class CascadeSoftDeletesTest extends TestCase
 
         Carbon::setTestNow('2026-12-01 08:00:00');
         $parent->delete();
-        $this->assertSame('2026-12-01 07:00:00', $this->deletedAt($b), 'Turunan yang sudah terhapus tidak diubah timestamp-nya.');
+        $this->assertSame('2026-12-01 07:00:00.000000', $this->deletedAt($b), 'Turunan yang sudah terhapus tidak diubah timestamp-nya.');
 
         Carbon::setTestNow('2026-12-02 09:00:00');
         CascadeParent::withTrashed()->findOrFail($parent->id)->restore();
@@ -96,7 +97,58 @@ class CascadeSoftDeletesTest extends TestCase
         $this->assertNotSoftDeleted($grandchild);
         $this->assertNotSoftDeleted($note);
         $this->assertSoftDeleted($b);
-        $this->assertSame('2026-12-01 07:00:00', $this->deletedAt($b));
+        $this->assertSame('2026-12-01 07:00:00.000000', $this->deletedAt($b));
+    }
+
+    public function test_deleted_at_is_stored_with_microsecond_precision(): void
+    {
+        [$parent, $a, $b, $grandchild, $note] = $this->tree();
+
+        Carbon::setTestNow('2026-12-01 08:00:00.123456');
+        $parent->delete();
+
+        foreach ([$parent, $a, $b, $grandchild, $note] as $model) {
+            $this->assertSame('2026-12-01 08:00:00.123456', $this->deletedAt($model), $model::class);
+        }
+
+        $this->assertSame(123456, CascadeParent::withTrashed()->findOrFail($parent->id)->deleted_at?->micro);
+        $this->assertSame(123456, $parent->deleted_at?->micro, 'Atribut di memori sama persis dengan database.');
+    }
+
+    public function test_child_deleted_alone_in_the_same_second_as_the_parent_stays_deleted(): void
+    {
+        [$parent, $a, $b, $grandchild, $note] = $this->tree();
+
+        Carbon::setTestNow('2026-12-01 08:00:00.100000');
+        $b->delete();
+
+        Carbon::setTestNow('2026-12-01 08:00:00.900000');
+        $parent->delete();
+
+        // Dipulihkan dari instance di memori maupun hasil query ulang: hasilnya harus sama.
+        $parent->restore();
+
+        $this->assertNotSoftDeleted($parent);
+        $this->assertNotSoftDeleted($a);
+        $this->assertNotSoftDeleted($grandchild);
+        $this->assertNotSoftDeleted($note);
+        $this->assertSoftDeleted($b);
+        $this->assertSame('2026-12-01 08:00:00.100000', $this->deletedAt($b));
+    }
+
+    public function test_restore_from_a_fresh_query_compares_exact_microseconds(): void
+    {
+        [$parent, $a, $b] = $this->tree();
+
+        Carbon::setTestNow('2026-12-01 08:00:00.100000');
+        $b->delete();
+        Carbon::setTestNow('2026-12-01 08:00:00.100001');
+        $parent->delete();
+
+        CascadeParent::withTrashed()->findOrFail($parent->id)->restore();
+
+        $this->assertNotSoftDeleted($a);
+        $this->assertSoftDeleted($b);
     }
 
     public function test_restoring_a_child_restores_its_own_descendants_only(): void

@@ -1,0 +1,39 @@
+{
+    "name": "Periode",
+    "label": "Tahun Ajaran",
+    "description": "Tahun ajaran, tahun ajaran default, dan periode aktif per sesi.",
+    "icon": "calendar-days",
+    "order": 800,
+    "menu": [
+        {
+            "label": "Tahun Ajaran",
+            "route": "periode.index",
+            "permission": "periode.lihat",
+            "group": "Administrasi"
+        }
+    ],
+    "permissions": {
+        "periode.lihat": { "label": "Lihat tahun ajaran", "roles": ["admin"] },
+        "periode.tambah": {
+            "label": "Tambah tahun ajaran",
+            "roles": ["admin"]
+        },
+        "periode.ubah": {
+            "label": "Ubah tahun ajaran & tentukan default",
+            "roles": ["admin"]
+        },
+        "periode.hapus": { "label": "Hapus tahun ajaran", "roles": ["admin"] },
+        "periode.pulihkan": {
+            "label": "Lihat & pulihkan tahun ajaran terhapus",
+            "roles": ["admin"]
+        },
+        "periode.pindah": {
+            "label": "Pindah periode aktif di sesi sendiri",
+            "roles": ["admin", "guru"]
+        }
+    },
+    "providers": ["App\\Http\\Modules\\Periode\\PeriodeServiceProvider"],
+    "seeders": [
+        "App\\Http\\Modules\\Periode\\Database\\Seeders\\TahunAjaranSeeder"
+    ]
+}

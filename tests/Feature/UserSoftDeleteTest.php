@@ -8,6 +8,7 @@ use App\Support\Database\UniqueActive;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,6 +34,18 @@ class UserSoftDeleteTest extends TestCase
         $this->assertFalse($user->getIncrementing());
         $this->assertSame($user->id, DB::table('model_has_roles')->value('model_id'));
         $this->assertTrue(User::findOrFail($user->id)->hasRole('guru'));
+    }
+
+    public function test_deleted_at_has_microsecond_precision(): void
+    {
+        $user = User::factory()->create();
+
+        Carbon::setTestNow('2026-12-01 08:00:00.654321');
+        $user->delete();
+        Carbon::setTestNow();
+
+        $this->assertSame('2026-12-01 08:00:00.654321', DB::table('users')->where('id', $user->id)->value('deleted_at'));
+        $this->assertSame(654321, User::withTrashed()->findOrFail($user->id)->deleted_at?->micro);
     }
 
     public function test_delete_is_soft_and_restore_brings_back_the_account(): void

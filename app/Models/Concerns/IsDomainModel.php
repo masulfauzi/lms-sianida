@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * Konvensi semua tabel domain (docs/RENCANA-LMS.md):
  * primary key UUID v7 (HasUuids), soft delete, dan soft delete/pulih berantai.
  *
- * Pasangan migration-nya: `$table->uuid('id')->primary()`, `$table->softDeletes()`,
+ * Pasangan migration-nya: `$table->uuid('id')->primary()`, `$table->softDeletes(precision: 6)`,
  * foreign key `foreignUuid(...)->constrained()->restrictOnDelete()`, dan
  * `$table->uniqueActive(...)` untuk kolom yang harus unik di antara data aktif.
  *

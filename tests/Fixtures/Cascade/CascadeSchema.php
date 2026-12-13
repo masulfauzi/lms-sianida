@@ -16,7 +16,7 @@ class CascadeSchema
             $table->uuid('id')->primary();
             $table->string('name');
             $table->timestamps();
-            $table->softDeletes();
+            $table->softDeletes(precision: 6);
         });
 
         Schema::create('cascade_children', function (Blueprint $table) {
@@ -24,7 +24,7 @@ class CascadeSchema
             $table->foreignUuid('parent_id')->constrained('cascade_parents')->restrictOnDelete();
             $table->string('name');
             $table->timestamps();
-            $table->softDeletes();
+            $table->softDeletes(precision: 6);
         });
 
         Schema::create('cascade_grandchildren', function (Blueprint $table) {
@@ -32,7 +32,7 @@ class CascadeSchema
             $table->foreignUuid('child_id')->constrained('cascade_children')->restrictOnDelete();
             $table->string('name');
             $table->timestamps();
-            $table->softDeletes();
+            $table->softDeletes(precision: 6);
         });
 
         Schema::create('cascade_notes', function (Blueprint $table) {
@@ -40,7 +40,7 @@ class CascadeSchema
             $table->foreignUuid('parent_id')->constrained('cascade_parents')->restrictOnDelete();
             $table->string('name');
             $table->timestamps();
-            $table->softDeletes();
+            $table->softDeletes(precision: 6);
         });
     }
 }

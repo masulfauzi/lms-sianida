@@ -33,6 +33,13 @@ class ModuleServiceProvider extends ServiceProvider
                 }
             }
         });
+
+        // Service provider milik modul ("providers" di module.json), mis. untuk binding atau prop Inertia bersama.
+        foreach ($this->app->make(ModuleRegistry::class)->all() as $module) {
+            foreach ($module->providers as $provider) {
+                $this->app->register($provider);
+            }
+        }
     }
 
     public function boot(ModuleRegistry $registry): void

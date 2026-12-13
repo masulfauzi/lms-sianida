@@ -2,6 +2,7 @@
 
 namespace App\Models\Concerns;
 
+use App\Models\Casts\PreciseTimestamp;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -21,8 +22,9 @@ use LogicException;
  * Trait ini sudah memuat SoftDeletes; jangan tambahkan SoftDeletes lagi di model.
  * Turunan wajib memakai trait ini juga (lewat IsDomainModel).
  *
- * Catatan: `deleted_at` berpresisi detik, sehingga turunan yang kebetulan dihapus sendiri pada
- * detik yang sama dengan induk ikut dipulihkan.
+ * `deleted_at` berpresisi mikrodetik (migration: `softDeletes(precision: 6)`, cast PreciseTimestamp)
+ * dan dibandingkan persis, sehingga turunan yang dihapus sendiri pada detik yang sama dengan induk
+ * tidak ikut dipulihkan.
  *
  * @mixin Model
  */
@@ -36,6 +38,14 @@ trait CascadesSoftDeletes
      * Timestamp penghapusan dari induk selama cascade berjalan.
      */
     protected mixed $cascadeDeletedAt = null;
+
+    /**
+     * `deleted_at` disimpan dan dibaca dengan presisi mikrodetik.
+     */
+    public function initializeCascadesSoftDeletes(): void
+    {
+        $this->mergeCasts([$this->getDeletedAtColumn() => PreciseTimestamp::class]);
+    }
 
     /**
      * Nama relasi HasMany/HasOne/MorphMany/MorphOne yang ikut di-soft-delete dan dipulihkan.
@@ -74,7 +84,7 @@ trait CascadesSoftDeletes
      */
     public function restore(): bool
     {
-        $deletedAt = $this->getAttributes()[$this->getDeletedAtColumn()] ?? null;
+        $deletedAt = PreciseTimestamp::format($this->getAttributes()[$this->getDeletedAtColumn()] ?? null);
 
         return $this->getConnection()->transaction(function () use ($deletedAt) {
             $restored = $this->restoreWithoutCascade();
@@ -85,6 +95,33 @@ trait CascadesSoftDeletes
 
             return $restored;
         });
+    }
+
+    /**
+     * Sama dengan SoftDeletes::runSoftDelete(), tetapi `deleted_at` ditulis dengan mikrodetik
+     * (bawaan Laravel memformatnya dengan `Y-m-d H:i:s` sehingga pecahan detik hilang).
+     */
+    protected function runSoftDelete(): void
+    {
+        $query = $this->setKeysForSaveQuery($this->newModelQuery());
+
+        $time = $this->freshTimestamp();
+
+        $columns = [$this->getDeletedAtColumn() => PreciseTimestamp::format($time)];
+
+        $this->{$this->getDeletedAtColumn()} = $time;
+
+        if ($this->usesTimestamps() && ! is_null($this->getUpdatedAtColumn())) {
+            $this->{$this->getUpdatedAtColumn()} = $time;
+
+            $columns[$this->getUpdatedAtColumn()] = $this->fromDateTime($time);
+        }
+
+        $query->update($columns);
+
+        $this->syncOriginalAttributes(array_keys($columns));
+
+        $this->fireModelEvent('trashed', false);
     }
 
     /**
@@ -129,7 +166,7 @@ trait CascadesSoftDeletes
         }
     }
 
-    protected function cascadeRestoreChildren(mixed $deletedAt): void
+    protected function cascadeRestoreChildren(string $deletedAt): void
     {
         foreach ($this->cascadeSoftDeletes() as $name) {
             $relation = $this->cascadeRelation($name);

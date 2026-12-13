@@ -21,7 +21,7 @@ return new class extends Migration
             // Dinonaktifkan admin (berbeda dengan dihapus/soft delete).
             $table->timestamp('deactivated_at')->nullable();
             $table->timestamps();
-            $table->softDeletes();
+            $table->softDeletes(precision: 6);
 
             // Email unik hanya di antara akun yang belum dihapus.
             $table->uniqueActive('email');

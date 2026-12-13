@@ -66,7 +66,7 @@ class MakeModuleCommandTest extends TestCase
         // Konvensi tabel domain: UUID + soft delete + unik-aktif + cascade.
         $migration = (string) file_get_contents($migrations[0]);
         $this->assertStringContainsString("\$table->uuid('id')->primary();", $migration);
-        $this->assertStringContainsString('$table->softDeletes();', $migration);
+        $this->assertStringContainsString('$table->softDeletes(precision: 6);', $migration);
         $this->assertStringContainsString("\$table->uniqueActive('name');", $migration);
         $this->assertStringNotContainsString('$table->id();', $migration);
 

@@ -14,6 +14,8 @@ final readonly class Module
      * @param  list<array{label?: string, route: string, icon?: string, permission?: string|null, group?: string, order?: int}>  $menu
      * @param  array<string, array{label?: string, roles?: list<string>}>  $permissions
      * @param  array<class-string, class-string>  $policies  model di luar modul => policy di dalam modul
+     * @param  list<class-string>  $providers  service provider modul yang didaftarkan otomatis
+     * @param  list<class-string>  $seeders  seeder data wajib yang dijalankan DatabaseSeeder
      */
     public function __construct(
         public string $name,
@@ -24,6 +26,8 @@ final readonly class Module
         public array $menu = [],
         public array $permissions = [],
         public array $policies = [],
+        public array $providers = [],
+        public array $seeders = [],
     ) {}
 
     public static function fromPath(string $path): self
@@ -40,7 +44,7 @@ final readonly class Module
             }
         }
 
-        /** @var array{label?: string, icon?: string, order?: int, menu?: list<array{label?: string, route: string, icon?: string, permission?: string|null, group?: string, order?: int}>, permissions?: array<string, array{label?: string, roles?: list<string>}>, policies?: array<class-string, class-string>} $manifest */
+        /** @var array{label?: string, icon?: string, order?: int, menu?: list<array{label?: string, route: string, icon?: string, permission?: string|null, group?: string, order?: int}>, permissions?: array<string, array{label?: string, roles?: list<string>}>, policies?: array<class-string, class-string>, providers?: list<class-string>, seeders?: list<class-string>} $manifest */
         return new self(
             name: $name,
             path: $path,
@@ -50,6 +54,8 @@ final readonly class Module
             menu: $manifest['menu'] ?? [],
             permissions: $manifest['permissions'] ?? [],
             policies: $manifest['policies'] ?? [],
+            providers: $manifest['providers'] ?? [],
+            seeders: $manifest['seeders'] ?? [],
         );
     }
 

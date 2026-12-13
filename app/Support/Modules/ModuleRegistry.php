@@ -40,6 +40,16 @@ class ModuleRegistry
     }
 
     /**
+     * Seeder data wajib dari `"seeders"` di module.json, urut sesuai urutan modul.
+     *
+     * @return list<class-string>
+     */
+    public function seeders(): array
+    {
+        return array_values($this->all()->flatMap(fn (Module $module) => $module->seeders)->all());
+    }
+
+    /**
      * Semua permission dari module.json setiap modul ditambah config/roles.php.
      *
      * @return array<string, array{label: string, roles: list<string>}>

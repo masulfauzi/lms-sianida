@@ -21,6 +21,7 @@ app/Http/Modules/Kelas/
 ├── Services/                   # logika bisnis; API publik modul untuk modul lain
 ├── Pages/                      # halaman Inertia: Inertia::render('Kelas::Index')
 ├── Components/                 # komponen Vue khusus modul (opsional)
+├── Slots/                      # komponen yang disisipkan ke UI core (opsional), mis. Header.vue
 ├── Console/                    # Artisan command modul (otomatis terdaftar)
 ├── Database/
 │   ├── Migrations/             # ikut `php artisan migrate`
@@ -45,12 +46,20 @@ memindai setiap folder yang memiliki `module.json`:
 | Command         | setiap kelas `Console/*.php` turunan `Illuminate\Console\Command`                                            |
 | Halaman Inertia | `"Modul::Halaman"` → `app/Http/Modules/Modul/Pages/Halaman.vue` (lazy `import.meta.glob` di `app.ts`)        |
 | Test halaman    | namespace view-finder Inertia, sehingga `assertInertia()->component('Kelas::Index')` mengecek filenya        |
+| Provider        | `"providers"` di module.json didaftarkan otomatis (mis. binding, prop Inertia bersama)                       |
+| Seeder wajib    | `"seeders"` di module.json dijalankan `DatabaseSeeder` setelah peran dan admin awal                          |
+| Slot UI         | `Slots/{Nama}.vue` dirender core lewat `<ModuleSlot name="{Nama}" />` (`Header`, `Dashboard`)                |
 | Menu sidebar    | `"menu"` di module.json, disaring permission di server, dibagikan lewat prop `menu`                          |
 | Permission      | `"permissions"` di module.json, disinkronkan oleh `php artisan permission:sync-modules`                      |
 | Wayfinder       | plugin memantau `app/**/Http/**/*.php`; hasil di `resources/js/actions/App/Http/Modules/...`                 |
 | Vite refresh    | `app/Http/Modules/*/routes/**` ikut memicu reload                                                            |
 | Alias           | `@modules/*` → `app/Http/Modules/*` (vite.config.ts + tsconfig.json)                                         |
 | Kualitas kode   | Pint & PHPStan (`app/`), `vp check` & `vue-tsc` (tsconfig `include`) mencakup modul                          |
+
+**Slot UI.** Layout dan halaman core tidak mengimpor komponen modul. Core menyediakan titik sisip
+`<ModuleSlot name="Header" />` (header aplikasi) dan `<ModuleSlot name="Dashboard" />` (atas
+dashboard); setiap modul yang punya `Slots/Header.vue` atau `Slots/Dashboard.vue` ikut dirender.
+Komponen slot memutuskan sendiri kapan tampil (mis. dari prop bersama milik modulnya).
 
 Menghapus folder modul berarti route, menu, halaman, dan migration-nya ikut
 hilang (tabel di database tetap ada; buat migration penghapusan bila perlu).
@@ -75,7 +84,9 @@ hilang (tabel di database tetap ada; buat migration penghapusan bila perlu).
         "kelas.lihat": { "label": "Lihat kelas", "roles": ["guru", "siswa"] },
         "kelas.ubah": { "label": "Ubah kelas", "roles": ["guru"] }
     },
-    "policies": {}
+    "policies": {},
+    "providers": [],
+    "seeders": []
 }
 ```
 
@@ -83,6 +94,11 @@ hilang (tabel di database tetap ada; buat migration penghapusan bila perlu).
 - `menu[].permission`: item disembunyikan bila pengguna tidak memilikinya.
 - `permissions.*.roles`: peran yang mendapat permission itu. **Admin selalu mendapat semua permission.**
 - `policies`: hanya untuk model di luar modul, mis. `"App\\Models\\User": "App\\Http\\Modules\\Pengguna\\Policies\\UserPolicy"`.
+- `providers`: service provider modul (FQCN). Dipakai bila modul perlu mendaftarkan sesuatu saat
+  boot, mis. modul Periode membagikan prop Inertia `periode` lewat `Inertia::share()` sehingga
+  `HandleInertiaRequests` (core) tidak perlu mengenal modul.
+- `seeders`: seeder **wajib** (FQCN) yang ikut dijalankan `DatabaseSeeder`, urut sesuai urutan
+  modul. Harus idempoten dan aman untuk produksi. Seeder data contoh tetap dijalankan manual.
 
 ## Aturan
 
@@ -114,7 +130,7 @@ Ringkasan aturan dari `docs/RENCANA-LMS.md` dan alat bantunya di core:
 - **Model**: pakai trait `App\Models\Concerns\IsDomainModel` (= `HasUuids` UUID v7 +
   `CascadesSoftDeletes`, yang sudah memuat `SoftDeletes`; jangan tambahkan `SoftDeletes` lagi).
   `App\Models\User` juga memakainya.
-- **Migration**: `$table->uuid('id')->primary()`, `$table->softDeletes()`, foreign key ke
+- **Migration**: `$table->uuid('id')->primary()`, `$table->softDeletes(precision: 6)`, foreign key ke
   tabel domain/`users` dengan `foreignUuid('x_id')->constrained(...)->restrictOnDelete()`.
 - **Unik untuk data aktif**: `$table->uniqueActive('kolom')` atau
   `$table->uniqueActive(['course_id', 'user_id'])` (macro dari
@@ -136,7 +152,15 @@ Ringkasan aturan dari `docs/RENCANA-LMS.md` dan alat bantunya di core:
     `delete()` men-soft-delete induk dan semua turunan (berulang ke cucu) dalam satu transaksi
     dengan `deleted_at` yang sama; `restore()` hanya memulihkan turunan yang `deleted_at`-nya
     sama dengan induk. Turunan yang dihapus lebih dulu tetap terhapus. `forceDelete()` tidak
-    berantai dan ditolak foreign key bila masih ada turunan. Presisi `deleted_at` adalah detik.
+    berantai dan ditolak foreign key bila masih ada turunan.
+
+    `deleted_at` berpresisi **mikrodetik**: migration memakai `softDeletes(precision: 6)` dan
+    model memakai cast `App\Models\Casts\PreciseTimestamp` (dipasang otomatis oleh
+    `CascadesSoftDeletes`), yang selalu menyimpan format `Y-m-d H:i:s.u`. Restore membandingkan
+    nilai persis (`=`), teruji di MySQL 8.4 (`TIMESTAMP(6)`) dan SQLite, sehingga turunan yang
+    dihapus sendiri pada detik yang sama dengan induk tidak ikut dipulihkan. Tabel domain baru
+    wajib memakai `softDeletes(precision: 6)` (stub `make:module` sudah begitu); `created_at` dan
+    `updated_at` tetap presisi detik.
     Paket pihak ketiga tidak dipakai karena `askedio/laravel-soft-cascade` memulihkan semua
     turunan terhapus tanpa melihat timestamp, sementara paket lain tidak mendukung restore atau
     Laravel 13.
@@ -228,3 +252,32 @@ middleware `EnsureUserIsActive` pada request berikutnya. Admin yang terhapus
 
 `AdminSeeder` gagal dengan pesan jelas bila admin@mail.com sudah di-soft-delete:
 akun tidak dibuat ulang sebagai baris kedua dan tidak dipulihkan diam-diam.
+
+## Modul Periode (tahun ajaran)
+
+Tabel `tahun_ajaran` (lihat `docs/RENCANA-LMS.md`). Admin mengelolanya di menu **Tahun Ajaran**
+(permission `periode.lihat|tambah|ubah|hapus|pulihkan`, hanya admin).
+
+- **Nama** berformat `TTTT/TTTT` dengan tahun kedua = tahun pertama + 1; unik di antara data aktif
+  (`uniqueActive('nama')`). `mulai` harus sebelum `selesai`.
+- **Tepat satu default.** Database menjamin paling banyak satu default aktif lewat kolom generated
+  `default_marker` (`1` hanya untuk baris default yang belum dihapus) dengan index unik.
+  `TahunAjaranService` menjaga "tepat satu": tahun ajaran pertama otomatis menjadi default,
+  mengganti default melepas yang lama lalu memasang yang baru dalam satu transaksi berkunci,
+  default tidak bisa dihapus sebelum tahun ajaran lain dijadikan default, dan pemulihan tidak
+  pernah menjadikan default.
+- **Hapus berantai**: `TahunAjaran::cascadeSoftDeletes()` masih kosong; tahap 3 menambahkan relasi
+  `courses` di sana.
+- **Periode aktif per sesi**: `App\Http\Modules\Periode\Services\PeriodeAktif` adalah satu-satunya
+  penentu periode aktif dan API untuk modul lain (`get()`, `id()`, `isDefault()`). Guru dan admin
+  (permission `periode.pindah`) memakai pilihan di sesi (kunci `periode_aktif`) bila tahun
+  ajarannya masih ada; selain itu default. Siswa selalu default (isi sesi diabaikan). Bila belum
+  ada default hasilnya `null`. Hasil di-cache per request. Pilihan hilang saat logout karena sesi
+  di-invalidate.
+- Pindah: `POST /periode-aktif` (`tahun_ajaran_id`), kembali ke default: `DELETE /periode-aktif`.
+- Prop Inertia bersama `periode`: `active` (`id`, `nama`, `is_default`), `is_default`, `can_switch`,
+  `can_manage`, dan `options` (hanya untuk yang boleh pindah). UI: `Slots/Header.vue` (selalu
+  tampil di header, bertanda "bukan default") dan `Slots/Dashboard.vue`.
+- Seeder wajib `TahunAjaranSeeder` membuat 2026/2027 (default bila belum ada default) dan
+  2025/2026; idempoten, tidak membuat ulang tahun ajaran yang sudah dihapus, dan tidak pernah
+  mengubah default yang sudah ada.
