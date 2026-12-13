@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { ClipboardCheck, Clock } from '@lucide/vue';
+import { CalendarClock, ClipboardCheck, Clock } from '@lucide/vue';
 import { computed } from 'vue';
 import AssignmentController from '@/actions/App/Http/Modules/Tugas/Controllers/AssignmentController';
 import GradingController from '@/actions/App/Http/Modules/Tugas/Controllers/GradingController';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatDateTime } from '@/lib/format';
+import { index as kalender } from '@/routes/kalender';
 import type { TugasDashboardProp } from '@modules/Tugas/types';
 
 // Prop bersama `tugasDashboard` hanya diisi di halaman dashboard (TugasServiceProvider).
@@ -15,6 +16,10 @@ const data = computed(
     () =>
         (page.props.tugasDashboard as TugasDashboardProp | null | undefined) ??
         null,
+);
+// Hanya tampilan; halaman kalender memeriksa permission kalender.lihat di server.
+const canCalendar = computed(() =>
+    page.props.auth.permissions.includes('kalender.lihat'),
 );
 </script>
 
@@ -27,6 +32,13 @@ const data = computed(
             <CardHeader>
                 <CardTitle class="flex items-center gap-2 text-base">
                     <Clock class="size-4" /> Tenggat tugas terdekat
+                    <Link
+                        v-if="canCalendar"
+                        :href="kalender()"
+                        class="ml-auto flex items-center gap-1 text-sm font-normal text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                        <CalendarClock class="size-4" /> Kalender
+                    </Link>
                 </CardTitle>
             </CardHeader>
             <CardContent>
@@ -75,6 +87,13 @@ const data = computed(
                 <CardTitle class="flex items-center gap-2 text-base">
                     <ClipboardCheck class="size-4" /> Menunggu dinilai
                     <Badge variant="secondary">{{ data.menunggu.total }}</Badge>
+                    <Link
+                        v-if="canCalendar"
+                        :href="kalender()"
+                        class="ml-auto flex items-center gap-1 text-sm font-normal text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                        <CalendarClock class="size-4" /> Kalender
+                    </Link>
                 </CardTitle>
             </CardHeader>
             <CardContent>

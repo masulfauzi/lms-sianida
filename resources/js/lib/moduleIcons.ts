@@ -1,6 +1,7 @@
 import {
     BookOpen,
     Box,
+    CalendarClock,
     CalendarDays,
     ClipboardList,
     FileText,
@@ -21,6 +22,7 @@ import type { LucideIcon } from '@lucide/vue';
 const icons: Record<string, LucideIcon> = {
     'book-open': BookOpen,
     box: Box,
+    'calendar-clock': CalendarClock,
     'calendar-days': CalendarDays,
     'clipboard-list': ClipboardList,
     'file-text': FileText,

@@ -475,6 +475,37 @@ tidak mengimpor kelas Materi (integrasi keduanya diuji di `tests/Feature/Modules
   (cara kumpul `keduanya`, PDF/DOC/DOCX, boleh terlambat) dengan jawaban teks dari `siswa1.demo@mail.com`, dan satu
   tugas luring; tanpa berkas biner; dilewati bila course demo sudah punya tugas.
 
+## Modul Kalender
+
+Halaman **Kalender** (menu grup Akademik, permission `kalender.lihat`: guru, siswa; admin semua) berisi tenggat
+tugas pada periode aktif sesi (docs/RENCANA-FITUR-2.md Tahap C). Tanpa tabel dan tanpa feed iCal.
+
+- **Kepemilikan dan arah dependensi**: modul Kalender memiliki halaman, menu, permission, dan kontrak
+  `Contracts\CalendarEventSource` (`eventsFor(User, $from, $to)`, jumlah query tetap). Modul hilir mendaftar dari
+  service provider-nya, `CalendarService::register('Tugas', AssignmentCalendarEvents::class)`, sehingga arahnya
+  Tugas → Kalender (pola sama dengan `SectionItemService`). Kalender tidak mengimpor Tugas, Course, atau Periode;
+  setiap sumber menerapkan aturan tampil modulnya sendiri. Modul lain (mis. jadwal ujian) cukup menambah sumber.
+- **Data**: `GET /kalender/kejadian?mulai=YYYY-MM-DD&sampai=YYYY-MM-DD` (JSON, dimuat FullCalendar saat tampilan
+  berpindah, pola sama dengan `/notifikasi/terbaru`). Tanggal dibaca sebagai tanggal WIB, `sampai` eksklusif,
+  `sampai` harus setelah `mulai`, rentang maks. 93 hari (`CalendarRangeRequest`). Per kejadian: `judul`, `course`,
+  `course_id`, `warna` (indeks 0..9 dari `crc32(course_id)`, stabil), `waktu` (ISO UTC), `mulai` (jam dinding WIB
+  tanpa offset), `url`, `draf`, `status`/`status_label` (siswa), `menunggu` (guru/admin).
+- **Tenggat tugas** (`Tugas\Support\AssignmentCalendarEvents`): tugas bertenggat di rentang. Course yang dikelola
+  (`CourseService::managedQuery`: guru pengampu, admin semua course) di periode aktif sesi: semua tugas termasuk
+  draf (bertanda draf) dan section tersembunyi, plus jumlah jawaban berstatus `dikumpulkan` dari siswa anggota
+  aktif (`AssignmentTrackingService::waitingCounts`, dipakai juga dashboard). Course tempat ia anggota siswa: sama
+  dengan halaman tugas (terbit, section tampil dan dibuka, course terbit di periode default, `dibuka_pada`
+  tercapai), dengan status jawabannya sendiri. **Tugas yang belum dibuka tidak ditampilkan** (halaman tugasnya
+  404 untuk siswa; judulnya tidak dibocorkan).
+- **UI** (`Pages/Index.vue`, `Components/DeadlineCalendar.vue`): FullCalendar 6 (`@fullcalendar/core`, `daygrid`,
+  `list`, `interaction`, `vue3`, MIT) dimuat sebagai chunk terpisah hanya di halaman ini; locale Indonesia, minggu
+  mulai Senin, `timeZone: 'Asia/Jakarta'` tanpa plugin zona waktu (server mengirim jam dinding WIB; WIB tanpa DST).
+  Tampilan bulan dan agenda (bawaan di layar kecil), tombol hari ini/sebelumnya/berikutnya, legenda course
+  sebagai filter, klik tanggal membuka agenda hari itu. Warna course di `Components/colors.ts` (teks gelap di latar
+  terang, teks terang di mode gelap). Dashboard: tautan **Kalender** di kartu tenggat/menunggu dinilai milik Tugas.
+  (Versi 7 FullCalendar menggabungkan plugin ke paket `@fullcalendar/vue3` dan butuh `temporal-polyfill`; paket
+  `daygrid`/`list`/`interaction` terbaru adalah 6.1.22.)
+
 ## Notifikasi di aplikasi (core)
 
 Saluran **database saja** (docs/RENCANA-FITUR-2.md Tahap B). Core menyediakan plumbing; kelas

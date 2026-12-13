@@ -1,0 +1,24 @@
+{
+    "name": "Kalender",
+    "label": "Kalender",
+    "description": "Kalender tenggat: menggabungkan kejadian bertanggal dari modul lain (mis. tenggat tugas) lewat registri sumber.",
+    "icon": "calendar-clock",
+    "order": 840,
+    "menu": [
+        {
+            "label": "Kalender",
+            "route": "kalender.index",
+            "permission": "kalender.lihat",
+            "group": "Akademik",
+            "order": 110
+        }
+    ],
+    "permissions": {
+        "kalender.lihat": {
+            "label": "Lihat kalender tenggat (course yang diikuti/diajar di periode aktif)",
+            "roles": ["guru", "siswa"]
+        }
+    },
+    "providers": [],
+    "seeders": []
+}

@@ -6,6 +6,7 @@ use App\Http\Modules\Course\Models\Course;
 use App\Http\Modules\Course\Models\CourseSection;
 use App\Http\Modules\Course\Services\CourseSectionService;
 use App\Http\Modules\Course\Services\SectionItemService;
+use App\Http\Modules\Kalender\Services\CalendarService;
 use App\Http\Modules\Tugas\Models\Assignment;
 use App\Http\Modules\Tugas\Models\Submission;
 use App\Http\Modules\Tugas\Notifications\JawabanMasukNotification;
@@ -14,6 +15,7 @@ use App\Http\Modules\Tugas\Notifications\PengingatTenggatNotification;
 use App\Http\Modules\Tugas\Notifications\TugasBaruNotification;
 use App\Http\Modules\Tugas\Notifications\TugasDikembalikanNotification;
 use App\Http\Modules\Tugas\Services\AssignmentTrackingService;
+use App\Http\Modules\Tugas\Support\AssignmentCalendarEvents;
 use App\Http\Modules\Tugas\Support\AssignmentSectionItems;
 use App\Models\User;
 use App\Services\AttachmentService;
@@ -23,8 +25,9 @@ use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
 
 /**
- * Didaftarkan lewat "providers" di module.json. Semua kaitan ke Course dan lampiran core dibuat dari
- * sini (Tugas -> Course), sehingga Course tidak mengimpor kelas Tugas. Tugas tidak mengenal Materi.
+ * Didaftarkan lewat "providers" di module.json. Semua kaitan ke Course, Kalender, dan lampiran core dibuat
+ * dari sini (Tugas -> Course, Tugas -> Kalender), sehingga Course dan Kalender tidak mengimpor kelas Tugas.
+ * Tugas tidak mengenal Materi.
  */
 class TugasServiceProvider extends ServiceProvider
 {
@@ -42,6 +45,9 @@ class TugasServiceProvider extends ServiceProvider
 
         // Tugas tampil di halaman course, diurutkan bersama materi lewat `urutan`.
         SectionItemService::register('Tugas', AssignmentSectionItems::class);
+
+        // Tenggat tugas tampil di halaman Kalender.
+        CalendarService::register('Tugas', AssignmentCalendarEvents::class);
 
         // Jenis notifikasi milik Tugas (label untuk lonceng dan halaman Pengaturan > Notifikasi).
         NotificationService::registerType(TugasBaruNotification::type(), 'Tugas baru', 'Saat tugas baru terbit di course yang Anda ikuti.', ['siswa']);

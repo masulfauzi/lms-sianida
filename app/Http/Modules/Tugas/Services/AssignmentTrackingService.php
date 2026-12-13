@@ -9,6 +9,7 @@ use App\Http\Modules\Tugas\Enums\SubmissionStatus;
 use App\Http\Modules\Tugas\Models\Assignment;
 use App\Http\Modules\Tugas\Models\Submission;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -226,6 +227,35 @@ class AssignmentTrackingService
             return ['total' => 0, 'items' => []];
         }
 
+        $waiting = $this->waitingCounts($assignments);
+
+        $items = $assignments
+            ->filter(fn (Assignment $a) => isset($waiting[$a->id]))
+            ->sortBy([fn (Assignment $a, Assignment $b) => [$waiting[$b->id], $a->tenggat?->getTimestamp() ?? PHP_INT_MAX] <=> [$waiting[$a->id], $b->tenggat?->getTimestamp() ?? PHP_INT_MAX]])
+            ->map(fn (Assignment $a) => [
+                'id' => $a->id,
+                'judul' => $a->judul,
+                'course' => (string) $a->section?->course?->nama,
+                'menunggu' => $waiting[$a->id],
+            ]);
+
+        return ['total' => array_sum($waiting), 'items' => array_values($items->take($limit)->all())];
+    }
+
+    /**
+     * Jumlah jawaban berstatus dikumpulkan (menunggu dinilai) per tugas, hanya dari siswa anggota aktif
+     * course-nya (siswa yang sudah dikeluarkan tidak dihitung). Dua query untuk berapa pun tugas.
+     * Tugas harus dimuat bersama relasi `section` (untuk course_id).
+     *
+     * @param  EloquentCollection<int, Assignment>  $assignments
+     * @return array<string, int> assignment_id => jumlah (tugas tanpa jawaban menunggu tidak muncul)
+     */
+    public function waitingCounts(EloquentCollection $assignments): array
+    {
+        if ($assignments->isEmpty()) {
+            return [];
+        }
+
         /** @var array<string, string> $courseOf assignment_id => course_id */
         $courseOf = $assignments->mapWithKeys(fn (Assignment $a) => [$a->id => (string) $a->section?->course_id])->all();
         $members = $this->courses->siswaIdsByCourse(array_values(array_unique($courseOf)));
@@ -243,16 +273,6 @@ class AssignmentTrackingService
                 }
             });
 
-        $items = $assignments
-            ->filter(fn (Assignment $a) => isset($waiting[$a->id]))
-            ->sortBy([fn (Assignment $a, Assignment $b) => [$waiting[$b->id], $a->tenggat?->getTimestamp() ?? PHP_INT_MAX] <=> [$waiting[$a->id], $b->tenggat?->getTimestamp() ?? PHP_INT_MAX]])
-            ->map(fn (Assignment $a) => [
-                'id' => $a->id,
-                'judul' => $a->judul,
-                'course' => (string) $a->section?->course?->nama,
-                'menunggu' => $waiting[$a->id],
-            ]);
-
-        return ['total' => array_sum($waiting), 'items' => array_values($items->take($limit)->all())];
+        return $waiting;
     }
 }
