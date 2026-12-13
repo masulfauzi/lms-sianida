@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\AttachmentPreviewService;
+use App\Services\AttachmentService;
 use App\Support\Database\UniqueActive;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -28,6 +30,12 @@ class AppServiceProvider extends ServiceProvider
 
         // $table->uniqueActive(...) untuk migration tabel ber-soft-delete.
         UniqueActive::register();
+
+        // Pratinjau lampiran ikut disalin (atau diantrekan ulang) saat lampiran diduplikasi, mis. salin course.
+        AttachmentService::afterDuplicate(
+            fn ($source, $copy, $track) => $this->app->make(AttachmentPreviewService::class)->duplicate($source, $copy, $track),
+            'pratinjau',
+        );
     }
 
     /**

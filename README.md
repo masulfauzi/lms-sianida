@@ -98,15 +98,15 @@ docker compose exec app php artisan db:seed
 Buka <http://localhost:8000>. Setelah itu cukup:
 
 ```bash
-docker compose up -d                        # menyalakan app, queue, dan scheduler
+docker compose up -d                        # menyalakan app, queue, scheduler, dan gotenberg
 docker compose logs -f app                  # melihat log
 docker compose exec app npm run build       # setelah mengubah frontend
 docker compose restart queue                # setelah mengubah kode PHP (worker menyimpan kode di memori)
 docker compose down                         # mematikan
 ```
 
-**Antrean dan scheduler.** `docker compose up -d` juga menyalakan dua container dari image dan
-volume yang sama dengan `app` (tanpa port, di `dev-net`, memakai `.env` yang sama):
+**Antrean, scheduler, dan pratinjau.** `docker compose up -d` juga menyalakan container berikut (tanpa
+port ke host, di `dev-net`; `queue` dan `scheduler` memakai image, volume, dan `.env` yang sama dengan `app`):
 
 - `queue` — `php artisan queue:work` (antrean `database`, maks. 3 percobaan, worker diganti tiap jam).
   Notifikasi (tugas/materi baru ke semua siswa, nilai, ringkasan jawaban masuk, pengingat) dibuat
@@ -114,14 +114,21 @@ volume yang sama dengan `app` (tanpa port, di `dev-net`, memakai `.env` yang sam
   terkirim setelah worker hidup lagi.
 - `scheduler` — `php artisan schedule:work`; tiap jam menjalankan `tugas:umumkan`, `materi:umumkan`
   (mengumumkan item yang baru terlihat siswa) dan `tugas:pengingat-tenggat`.
+- `gotenberg` — konversi berkas Office (doc, docx, ppt, pptx, xls, xlsx, odt, odp, ods) ke PDF untuk
+  pratinjau lampiran (`gotenberg/gotenberg:8.40.0-libreoffice`, hanya di `dev-net` sebagai
+  `http://gotenberg:3000`, env `GOTENBERG_URL`; tanpa port ke host). Dipanggil oleh worker `queue`, bukan
+  saat request. Bila mati, pratinjau tetap `menunggu`/`gagal` dan berkas asli tetap bisa diunduh.
 
 ```bash
-docker compose ps                                   # status app, queue, scheduler
+docker compose ps                                   # status app, queue, scheduler, gotenberg
 docker compose logs -f queue scheduler              # log worker dan scheduler
 docker compose exec app php artisan schedule:list   # jadwal dan waktu jalan berikutnya
 docker compose exec app php artisan queue:failed    # job gagal (setelah 3 percobaan)
 docker compose exec app php artisan queue:retry all # ulangi job gagal
 docker compose exec app php artisan tugas:pengingat-tenggat   # jalankan manual (aman diulang)
+docker compose exec app php artisan lampiran:pratinjau --dry-run  # hitung lampiran Office lama tanpa pratinjau
+docker compose exec app php artisan lampiran:pratinjau            # antrekan pratinjaunya (aman diulang)
+docker compose exec app php artisan lampiran:pratinjau --ulang    # ikut ulangi yang gagal/macet menunggu
 ```
 
 Email tidak benar-benar dikirim; isinya (termasuk tautan verifikasi) ditulis ke

@@ -27,23 +27,32 @@ use Throwable;
  */
 class AttachmentService
 {
+    public function __construct(protected AttachmentPreviewService $previews) {}
+
     /**
      * Kait setelah lampiran diduplikasi (mis. pratinjau Tahap E ikut disalin).
      *
-     * @var list<Closure(Attachment, Attachment, Closure(string, string): void): void>
+     * @var array<int|string, Closure(Attachment, Attachment, Closure(string, string): void): void>
      */
     protected static array $duplicateHooks = [];
 
     /**
      * Daftarkan kait yang dijalankan setiap kali lampiran diduplikasi: fn (Attachment $asal, Attachment $salinan,
      * Closure $track). Kait yang menulis berkas turunan (mis. pratinjau) wajib memanggil $track($disk, $path)
-     * untuk setiap berkas baru, sehingga berkas itu ikut dibersihkan bila proses pemanggil gagal.
+     * untuk setiap berkas baru, sehingga berkas itu ikut dibersihkan bila proses pemanggil gagal. Kait dengan
+     * $key yang sama menggantikan yang lama (provider yang di-boot ulang tidak mendaftarkannya dua kali).
      *
      * @param  Closure(Attachment, Attachment, Closure(string, string): void): void  $hook
      */
-    public static function afterDuplicate(Closure $hook): void
+    public static function afterDuplicate(Closure $hook, ?string $key = null): void
     {
-        static::$duplicateHooks[] = $hook;
+        if ($key === null) {
+            static::$duplicateHooks[] = $hook;
+
+            return;
+        }
+
+        static::$duplicateHooks[$key] = $hook;
     }
 
     /**
@@ -121,6 +130,9 @@ class AttachmentService
             throw $e;
         }
 
+        // Berkas Office: pratinjau PDF dibuat di antrean (setelah commit), tidak pernah di dalam request.
+        $this->previews->queue($attachment);
+
         return $attachment;
     }
 
@@ -165,7 +177,9 @@ class AttachmentService
         $disk->copy($source->path, $path);
         $track($source->disk, $path);
 
-        $copy = $source->replicate();
+        // Kolom pratinjau tidak ikut disalin apa adanya (berkas pratinjau tidak boleh dipakai bersama);
+        // kait pratinjau mengisinya.
+        $copy = $source->replicate(['pratinjau_path', 'pratinjau_status', 'pratinjau_error', 'pratinjau_dibuat_pada']);
         $copy->forceFill([
             'attachable_type' => $alias,
             'attachable_id' => $owner->getKey(),
@@ -180,7 +194,7 @@ class AttachmentService
     }
 
     /**
-     * Soft delete: berkas tetap di disk (docs/RENCANA-LMS.md). Hapus permanen lewat forceDelete().
+     * Soft delete: berkas (dan pratinjaunya) tetap di disk (docs/RENCANA-LMS.md). Hapus permanen lewat forceDelete().
      */
     public function delete(Attachment $attachment): void
     {

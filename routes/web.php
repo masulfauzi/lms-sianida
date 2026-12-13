@@ -14,6 +14,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('lampiran.unduh')
         ->whereUuid('attachment');
 
+    // Pratinjau PDF berkas Office (Tahap E): otorisasi sama dengan unduh berkas aslinya.
+    Route::get('lampiran/{attachment}/pratinjau', [AttachmentController::class, 'preview'])
+        ->name('lampiran.pratinjau')
+        ->whereUuid('attachment');
+    Route::get('lampiran/{attachment}/pratinjau/status', [AttachmentController::class, 'previewStatus'])
+        ->name('lampiran.pratinjau.status')
+        ->middleware('throttle:60,1')
+        ->whereUuid('attachment');
+
     // Notifikasi di aplikasi (lonceng); hanya milik pengguna yang login.
     Route::prefix('notifikasi')->name('notifikasi.')->controller(NotificationController::class)->group(function () {
         Route::get('/', 'index')->name('index');

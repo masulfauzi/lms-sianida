@@ -406,7 +406,45 @@ layanan, dan route unduhnya ada di core:
   terhapus atau tidak boleh dilihat = 404. Header: `Content-Disposition` dengan nama asli (RFC 6266,
   `filename*` UTF-8 + cadangan ASCII), `inline` hanya untuk PDF dan gambar (selain itu `attachment` dengan
   `Content-Type: application/octet-stream`), `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
-- **Hapus**: soft delete, berkas tetap di disk; `forceDelete()` menghapus berkasnya. Belum ada prune.
+- **Hapus**: soft delete, berkas (dan pratinjaunya) tetap di disk; `forceDelete()` menghapus berkas dan
+  pratinjaunya. Belum ada prune.
+
+### Pratinjau PDF (Tahap E)
+
+- **Konversi**: berkas berekstensi `config/pratinjau.php` `ekstensi` (env `PRATINJAU_EKSTENSI`, bawaan doc, docx,
+  ppt, pptx, xls, xlsx, odt, odp, ods; dicocokkan dari `nama_asli`) diberi `pratinjau_status = menunggu` oleh
+  `AttachmentService::store()`, lalu job `App\Jobs\ConvertAttachmentPreview` (setelah commit) mengirimnya ke
+  `POST {GOTENBERG_URL}/forms/libreoffice/convert`. Gotenberg tidak pernah dipanggil di dalam request. Nama asli
+  tidak dikirim (hanya `dokumen.{ekstensi}`). Kolom: `pratinjau_path`, `pratinjau_status` (null = tidak berlaku,
+  `menunggu`/`siap`/`gagal`, enum `PreviewStatus`), `pratinjau_error` (alasan singkat, aman ditampilkan),
+  `pratinjau_dibuat_pada`. PDF disimpan di disk yang sama dengan lampirannya, path `pratinjau/Y/m/{40 acak}`.
+- **Batas**: input maks. `maks_input_kb` (20 MB; lebih besar = gagal tanpa dikirim), hasil maks. `maks_output_kb`
+  (50 MB; unduhan dihentikan begitu lewat), hasil harus diawali `%PDF-`. Batas waktu HTTP `timeout` 55 dtk
+  (Gotenberg `--api-timeout=60s`, job `timeout` 70 dtk, `retry_after` antrean 90 dtk).
+- **Percobaan**: 3 kali (`percobaan`). Koneksi gagal/batas waktu/HTTP 5xx, 408, 429 = sementara, dicoba lagi
+  setelah 30 lalu 120 dtk (`jeda`); HTTP 4xx lain (berkas rusak, terkunci kata sandi), 413, hasil bukan PDF,
+  berkas asli hilang = permanen, langsung `gagal`. Percobaan terakhir menandai `gagal` dengan alasannya. Job
+  idempoten: pratinjau `siap` tidak pernah ditimpa; job ganda membuang berkas kelebihannya.
+- **Penayangan** `GET /lampiran/{attachment}/pratinjau` (`lampiran.pratinjau`): otorisasi sama persis dengan unduh
+  (`Gate::authorize('download', $attachment)`), 404 bila belum siap; `inline`, `Content-Type: application/pdf`,
+  `nosniff`, `Cache-Control: private, no-store`. `GET /lampiran/{attachment}/pratinjau/status` (JSON, throttle
+  60/menit) untuk polling penampil. `Attachment::toClient()` mengirim `pratinjau` (status, pesan, url, status_url;
+  tanpa path); PDF asli selalu `siap` dengan URL unduhnya sehingga ikut memakai penampil yang sama.
+- **Siklus hidup**: soft delete menyimpan pratinjau; `forceDelete()` menghapusnya; `AttachmentService::duplicate()`
+  tidak menyalin kolom pratinjau, kait `afterDuplicate(..., 'pratinjau')` (didaftarkan `AppServiceProvider`)
+  menyalin berkas pratinjau `siap` ke path acak baru (dicatat lewat `$track`) atau mengantrekan konversi baru.
+- **Penampil**: `components/AttachmentPreview.vue` (menunggu: spinner + polling tiap 5 dtk maks. ±2 menit lalu
+  tombol "Periksa lagi"; gagal: alasan; siap: penampil) dan `components/PdfViewer.vue` (pdfjs-dist, dimuat malas
+  sebagai chunk terpisah bersama worker-nya; satu halaman per kali, navigasi, perbesar/perkecil, pas lebar).
+  Tombol unduh berkas asli selalu ada. Dibuka dari tombol "Pratinjau" di `AttachmentList.vue` (tidak di form).
+- **Backfill**: `php artisan lampiran:pratinjau [--dry-run] [--ulang]` mengantrekan lampiran Office (belum
+  dihapus) yang belum punya status, per 200 baris; `--ulang` juga yang `gagal` dan yang macet `menunggu` > 1 jam.
+  Yang `siap` tidak disentuh; aman diulang.
+- **Gotenberg** (`compose.yaml`, service `gotenberg`): image `gotenberg/gotenberg:8.40.0-libreoffice` (varian tanpa
+  Chromium) di `dev-net`, tanpa port ke host, `http://gotenberg:3000`. Dimatikan: `downloadFrom`, webhook, route
+  `pdfengines` (gabung/pisah/enkripsi), metrik Prometheus; LibreOffice dilarang mengambil URL privat maupun publik
+  dari dalam dokumen. LibreOffice dinyalakan ulang tiap 10 konversi, antrean maks. 10, badan permintaan maks.
+  25 MB, memori 1 GB, 1 CPU, `cap_drop: ALL`, `no-new-privileges`.
 
 ## Teks berformat
 

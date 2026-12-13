@@ -62,6 +62,45 @@ services:
         networks:
             - dev-net
 
+    # Konversi Office → PDF untuk pratinjau lampiran (docs/RENCANA-FITUR-2.md Tahap E). Hanya bisa dihubungi
+    # dari dev-net (http://gotenberg:3000, env GOTENBERG_URL); tanpa port ke host. Varian `-libreoffice` tidak
+    # memuat Chromium sama sekali (route HTML/URL → PDF tidak ada). Permukaan serangan dikecilkan:
+    # downloadFrom, webhook, route pdfengines (gabung/pisah/enkripsi PDF), dan metrik Prometheus dimatikan;
+    # LibreOffice dilarang mengambil URL apa pun (IP privat maupun publik) dari dalam dokumen (cegah SSRF).
+    # --api-timeout 60s (aplikasi memakai 55 dtk, job 70 dtk, retry_after antrean 90 dtk); LibreOffice
+    # dinyalakan ulang tiap 10 konversi; antrean internal maks. 10 permintaan; badan permintaan maks. 25 MB
+    # (lampiran maks. 20 MB). Versi dipatok; perbarui secara sadar setelah menguji.
+    gotenberg:
+        image: gotenberg/gotenberg:8.40.0-libreoffice
+        container_name: lms-skanida-gotenberg
+        init: true
+        restart: unless-stopped
+        command:
+            [
+                'gotenberg',
+                '--api-timeout=60s',
+                '--api-body-limit=25MB',
+                '--api-disable-download-from',
+                '--webhook-disable',
+                '--pdfengines-disable-routes',
+                '--prometheus-disable-collect',
+                '--libreoffice-auto-start',
+                '--libreoffice-restart-after=10',
+                '--libreoffice-max-queue-size=10',
+                '--libreoffice-deny-private-ips',
+                '--libreoffice-deny-public-ips',
+                '--log-level=warn',
+            ]
+        mem_limit: 1g
+        cpus: 1.0
+        pids_limit: 512
+        security_opt:
+            - no-new-privileges:true
+        cap_drop:
+            - ALL
+        networks:
+            - dev-net
+
 networks:
     dev-net:
         external: true

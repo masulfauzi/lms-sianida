@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\PreviewStatus;
 use App\Models\Concerns\IsDomainModel;
+use App\Services\AttachmentPreviewService;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,8 +15,8 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Lampiran (core, polimorfik UUID). Dibuat lewat App\Services\AttachmentService, bukan langsung.
  *
- * Berkas tetap di disk saat soft delete; dihapus dari disk hanya saat hapus permanen (forceDelete).
- * `path` dan `disk` tidak pernah dikirim ke browser.
+ * Berkas (dan pratinjau PDF-nya) tetap di disk saat soft delete; dihapus dari disk hanya saat hapus
+ * permanen (forceDelete). `path`, `pratinjau_path`, dan `disk` tidak pernah dikirim ke browser.
  *
  * @property string $id
  * @property string $attachable_type
@@ -24,6 +26,10 @@ use Illuminate\Support\Facades\Storage;
  * @property string $nama_asli
  * @property string $mime
  * @property int $ukuran
+ * @property string|null $pratinjau_path
+ * @property PreviewStatus|null $pratinjau_status
+ * @property string|null $pratinjau_error
+ * @property Carbon|null $pratinjau_dibuat_pada
  * @property string $diunggah_oleh
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -35,12 +41,13 @@ class Attachment extends Model
 {
     use IsDomainModel;
 
-    protected $hidden = ['disk', 'path'];
+    protected $hidden = ['disk', 'path', 'pratinjau_path'];
 
     protected static function booted(): void
     {
         static::forceDeleted(function (Attachment $attachment) {
-            Storage::disk($attachment->disk)->delete($attachment->path);
+            $paths = array_values(array_filter([$attachment->path, $attachment->pratinjau_path]));
+            Storage::disk($attachment->disk)->delete($paths);
         });
     }
 
@@ -49,7 +56,11 @@ class Attachment extends Model
      */
     protected function casts(): array
     {
-        return ['ukuran' => 'integer'];
+        return [
+            'ukuran' => 'integer',
+            'pratinjau_status' => PreviewStatus::class,
+            'pratinjau_dibuat_pada' => 'datetime',
+        ];
     }
 
     /**
@@ -72,7 +83,10 @@ class Attachment extends Model
      * Bentuk data untuk halaman Inertia (materi, tugas, jawaban). Path dan disk tidak pernah dikirim;
      * berkas hanya diakses lewat route `lampiran.unduh`.
      *
-     * @return array{id: string, nama_asli: string, mime: string, ukuran: int, inline: bool, url: string}
+     * `pratinjau`: null bila tidak ada pratinjau PDF (gambar, berkas lain, atau berkas Office yang belum pernah
+     * diantrekan); PDF asli selalu `siap` dengan URL unduhnya; berkas Office mengikuti `pratinjau_status`.
+     *
+     * @return array{id: string, nama_asli: string, mime: string, ukuran: int, inline: bool, url: string, pratinjau: array{status: string, pesan: string|null, url: string|null, status_url: string}|null}
      */
     public function toClient(): array
     {
@@ -83,6 +97,7 @@ class Attachment extends Model
             'ukuran' => $this->ukuran,
             'inline' => $this->isInline(),
             'url' => route('lampiran.unduh', $this, false),
+            'pratinjau' => app(AttachmentPreviewService::class)->state($this),
         ];
     }
 
