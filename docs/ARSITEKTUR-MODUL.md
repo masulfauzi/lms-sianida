@@ -474,3 +474,71 @@ tidak mengimpor kelas Materi (integrasi keduanya diuji di `tests/Feature/Modules
 - **Data demo** `TugasDemoSeeder` (hanya `APP_ENV=local`): di section terakhir course demo, satu tugas berkas
   (cara kumpul `keduanya`, PDF/DOC/DOCX, boleh terlambat) dengan jawaban teks dari `siswa1.demo@mail.com`, dan satu
   tugas luring; tanpa berkas biner; dilewati bila course demo sudah punya tugas.
+
+## Notifikasi di aplikasi (core)
+
+Saluran **database saja** (docs/RENCANA-FITUR-2.md Tahap B). Core menyediakan plumbing; kelas
+notifikasi dimiliki modul pengirimnya dan core tidak mengimpor kelas modul.
+
+- **Tabel** `notifications` (migration core, bawaan Laravel dengan `uuidMorphs('notifiable')`, id UUID):
+  tabel sistem tanpa soft delete. `type` berisi **kunci jenis** (mis. `tugas.baru`), bukan nama kelas.
+  Index `(notifiable_type, notifiable_id, read_at)` untuk hitungan lonceng.
+- **Dasar** `App\Notifications\AppNotification`: `type()` (kunci jenis), `payload()` (`judul`, `pesan`,
+  `url` path relatif, data tambahan). `via()` kosong dan `shouldSend()` false bila penerima dihapus,
+  dinonaktifkan, atau mematikan jenis itu, sehingga notifikasinya **tidak dibuat sama sekali**.
+  Kirim data skalar (id, judul), bukan model, agar job tidak gagal bila datanya terhapus.
+- **Ringkasan**: notifikasi yang mengimplementasikan `Contracts\DigestNotification` (`digestKey()`,
+  `mergeDigest()`) dikirim lewat `Channels\DigestDatabaseChannel`: paling banyak satu notifikasi belum
+  dibaca per (penerima, jenis, kunci; disimpan di `data.kunci`), digabung di bawah cache lock dan
+  `lockForUpdate`, `created_at` diperbarui agar naik ke atas daftar.
+- **Registri jenis**: modul mendaftar dari service provider-nya,
+  `NotificationService::registerType('tugas.baru', 'Tugas baru', 'keterangan', ['siswa'])`; peran dipakai
+  untuk menyaring halaman pengaturan (admin melihat semua).
+- **Pengaturan** (Pengaturan > Notifikasi, `settings/notifikasi`): per jenis hidup/mati, bawaan hidup.
+  Disimpan di kolom JSON `users.notification_preferences` berisi hanya jenis yang dimatikan
+  (`{"tugas.baru": false}`): ikut termuat bersama baris user, sehingga fan-out ke ratusan penerima tidak
+  butuh query tambahan per penerima; jenis peran lain yang pernah tersimpan dipertahankan.
+- **UI**: lonceng (`components/NotificationBell.vue`) di header dengan prop bersama
+  `notifikasi.belum_dibaca` (satu COUNT ber-index); 10 terbaru dimuat (`GET /notifikasi/terbaru`, JSON)
+  saat dropdown dibuka. Halaman `/notifikasi` (20 per halaman), tandai dibaca satu (`PATCH
+  /notifikasi/{id}/baca`) atau semua (`PATCH /notifikasi/baca-semua`). Klik = `GET /notifikasi/{id}/buka`:
+  tandai dibaca lalu redirect ke `url` hanya bila berupa path relatif aplikasi (bukan `//host` atau URL
+  absolut). Notifikasi dicari lewat relasi milik pengguna yang login: milik orang lain = 404. Halaman tujuan
+  tetap memeriksa otorisasinya sendiri (mis. siswa yang sudah dikeluarkan mendapat 404).
+- **Antrean dan scheduler**: container `queue` (`queue:work`) dan `scheduler` (`schedule:work`) di
+  `compose.yaml`. Modul mendaftarkan jadwalnya sendiri lewat
+  `$this->callAfterResolving(Schedule::class, fn (Schedule $s) => $s->command(...)->hourly()->withoutOverlapping())`.
+  Fan-out (satu notifikasi ke semua siswa course) selalu di job antrean, per 200 penerima, bukan di request.
+
+### Notifikasi modul Materi dan Tugas
+
+| Jenis                 | Penerima                                                | Kapan                                                                   |
+| --------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `materi.baru`         | siswa anggota aktif                                     | materi pertama kali terlihat siswa                                      |
+| `tugas.baru`          | siswa anggota aktif                                     | tugas pertama kali terlihat siswa                                       |
+| `tugas.nilai`         | siswa yang dinilai                                      | guru menilai (juga menilai ulang); nilai tidak ditulis di notifikasi    |
+| `tugas.dikembalikan`  | siswa yang jawabannya dikembalikan                      | guru mengembalikan untuk revisi                                         |
+| `tugas.jawaban_masuk` | guru anggota aktif course                               | siswa mengumpulkan; ringkasan per tugas (jumlah + waktu terakhir)       |
+| `tugas.pengingat`     | siswa yang belum mengumpulkan (belum/draf/dikembalikan) | 24 jam dan 3 jam sebelum tenggat, tugas daring bertenggat yang terlihat |
+
+- **"Terlihat siswa"** dihitung tanpa sesi: item terbit (tugas: juga `dibuka_pada` tercapai), section
+  tampil dan `tampil_mulai` tercapai, course terbit di tahun ajaran **default** (`CourseService::isOpenToSiswa()`,
+  `openSectionsQuery()`; penerima `activeSiswaQuery()`/`activeGuruQuery()`: anggota aktif, akun aktif dan
+  belum dihapus).
+- **Sekali saja**: `materials.diumumkan_pada` / `assignments.diumumkan_pada` diisi atomik
+  (`UPDATE … WHERE diumumkan_pada IS NULL`) di transaksi yang sama dengan pembuatan notifikasi; terbit
+  ulang tidak mengumumkan lagi. Terbit/buat-terbit/ubah mengantrekan job `AnnounceMaterial`/`AnnounceAssignment`
+  (setelah commit). Bila item belum terlihat (section tersembunyi, jadwal di masa depan, course draft/periode
+  lain), pemindai tiap jam (`materi:umumkan`, `tugas:umumkan`) mengumumkannya **setelah terlihat** (jeda
+  paling lama ±1 jam). Migration mengisi `diumumkan_pada` untuk item yang sudah terbit agar tidak ada banjir
+  notifikasi lama saat fitur dipasang (akibatnya item lama yang terbit tetapi belum terlihat tidak diumumkan).
+  Siswa yang bergabung belakangan tidak mendapat notifikasi item lama.
+- **Nilai keluar/dikembalikan** hanya dikirim bila tugasnya terlihat oleh siswa itu (tugas di section
+  tersembunyi atau draf tidak membocorkan judulnya).
+- **Pengingat**: `tugas:pengingat-tenggat` tiap jam mengantrekan `SendDeadlineReminders` untuk tugas yang
+  tenggatnya dalam 24 jam. Sisa > 3 jam: pengingat `24j` (jadi dikirim antara 24 dan 23 jam sebelum tenggat,
+  atau lebih lambat bila scheduler sempat mati); sisa ≤ 3 jam: hanya `3j` (24j yang terlewat tidak dikirim
+  lagi); setelah tenggat tidak pernah. Tabel `assignment_reminders` (tabel teknis, tanpa soft delete) dengan
+  index unik `(assignment_id, siswa_id, jenis)` + `insertOrIgnore` menjamin sekali per siswa per jenis walau
+  scheduler/worker tumpang tindih; tenggat yang diubah tidak memicu pengingat ulang. Teks memakai WIB
+  (Asia/Jakarta); waktu disimpan UTC.

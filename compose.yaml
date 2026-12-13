@@ -15,6 +15,53 @@ services:
         networks:
             - dev-net
 
+    # Worker antrean (notifikasi, pengingat). Image dan volume sama dengan `app` (dibangun oleh `app`),
+    # memakai .env yang sama (QUEUE_CONNECTION=database, MySQL lewat dev-net). Tanpa port.
+    # --timeout 60 dtk (di bawah retry_after antrean database, 90 dtk). --max-time: worker keluar tiap
+    # jam lalu dinyalakan ulang Docker sehingga kode baru ikut terpakai; setelah mengubah kode PHP
+    # jalankan `docker compose restart queue` agar langsung terpakai.
+    queue:
+        image: lms-skanida-app:dev
+        pull_policy: never
+        container_name: lms-skanida-queue
+        depends_on:
+            - app
+        user: '1000:1000'
+        init: true
+        restart: unless-stopped
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                '--tries=3',
+                '--backoff=10',
+                '--max-time=3600',
+                '--sleep=3',
+                '--timeout=60',
+            ]
+        volumes:
+            - .:/app
+        networks:
+            - dev-net
+
+    # Scheduler: menjalankan jadwal Laravel tiap menit (tugas:umumkan, materi:umumkan,
+    # tugas:pengingat-tenggat tiap jam). Tanpa port.
+    scheduler:
+        image: lms-skanida-app:dev
+        pull_policy: never
+        container_name: lms-skanida-scheduler
+        depends_on:
+            - app
+        user: '1000:1000'
+        init: true
+        restart: unless-stopped
+        command: ['php', 'artisan', 'schedule:work']
+        volumes:
+            - .:/app
+        networks:
+            - dev-net
+
 networks:
     dev-net:
         external: true

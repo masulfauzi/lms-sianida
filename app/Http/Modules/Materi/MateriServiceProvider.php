@@ -7,9 +7,12 @@ use App\Http\Modules\Course\Models\CourseSection;
 use App\Http\Modules\Course\Services\CourseSectionService;
 use App\Http\Modules\Course\Services\SectionItemService;
 use App\Http\Modules\Materi\Models\Material;
+use App\Http\Modules\Materi\Notifications\MateriBaruNotification;
 use App\Http\Modules\Materi\Support\MaterialSectionItems;
 use App\Models\User;
 use App\Services\AttachmentService;
+use App\Services\NotificationService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
 
@@ -32,6 +35,14 @@ class MateriServiceProvider extends ServiceProvider
 
         // Materi tampil di halaman course, diurutkan bersama tugas lewat `urutan`.
         SectionItemService::register('Materi', MaterialSectionItems::class);
+
+        // Jenis notifikasi milik Materi.
+        NotificationService::registerType(MateriBaruNotification::type(), 'Materi baru', 'Saat materi baru terbit di course yang Anda ikuti.', ['siswa']);
+
+        // Scheduler: umumkan materi yang baru terlihat siswa (tiap jam, tidak tumpang tindih).
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
+            $schedule->command('materi:umumkan')->hourly()->withoutOverlapping();
+        });
 
         // Kemampuan materi untuk slot di halaman course (tombol tambah materi, tab Progress).
         Inertia::share('materiCourse', function () {

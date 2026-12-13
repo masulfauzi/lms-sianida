@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\NotificationService;
 use App\Support\Modules\ModuleRegistry;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -52,6 +53,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // Menu sidebar dari module.json, sudah difilter sesuai permission pengguna.
             'menu' => fn () => app(ModuleRegistry::class)->menuFor($user),
+            // Lonceng: jumlah notifikasi belum dibaca (satu COUNT ber-index); daftarnya dimuat saat dibuka.
+            'notifikasi' => fn () => $user ? ['belum_dibaca' => app(NotificationService::class)->unreadCount($user)] : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

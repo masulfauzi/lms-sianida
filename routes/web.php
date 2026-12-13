@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AttachmentController;
+use App\Http\Controllers\NotificationController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -12,6 +13,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('lampiran/{attachment}', [AttachmentController::class, 'download'])
         ->name('lampiran.unduh')
         ->whereUuid('attachment');
+
+    // Notifikasi di aplikasi (lonceng); hanya milik pengguna yang login.
+    Route::prefix('notifikasi')->name('notifikasi.')->controller(NotificationController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/terbaru', 'latest')->name('terbaru');
+        Route::patch('/baca-semua', 'markAllRead')->name('baca-semua');
+        Route::get('/{notification}/buka', 'open')->name('buka')->whereUuid('notification');
+        Route::patch('/{notification}/baca', 'markRead')->name('baca')->whereUuid('notification');
+    });
 });
 
 require __DIR__.'/settings.php';

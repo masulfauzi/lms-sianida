@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $maks_file
  * @property int $urutan
  * @property bool $terbit
+ * @property CarbonImmutable|null $diumumkan_pada sudah diumumkan ke siswa (notifikasi tugas baru)
  * @property string $dibuat_oleh
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -71,6 +72,7 @@ class Assignment extends Model
             'maks_file' => 'integer',
             'urutan' => 'integer',
             'terbit' => 'boolean',
+            'diumumkan_pada' => 'datetime',
         ];
     }
 

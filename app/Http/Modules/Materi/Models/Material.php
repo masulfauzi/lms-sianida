@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $url
  * @property int $urutan
  * @property bool $terbit
+ * @property Carbon|null $diumumkan_pada sudah diumumkan ke siswa (notifikasi materi baru)
  * @property string $dibuat_oleh
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -53,6 +54,7 @@ class Material extends Model
             'jenis' => MaterialType::class,
             'urutan' => 'integer',
             'terbit' => 'boolean',
+            'diumumkan_pada' => 'datetime',
         ];
     }
 

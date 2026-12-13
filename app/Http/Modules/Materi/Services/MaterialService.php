@@ -22,6 +22,8 @@ use Illuminate\Validation\ValidationException;
  * - isi teks selalu disanitasi di server sebelum disimpan;
  * - urutan berbagi ruang dengan tugas di section yang sama (SectionItemService modul Course);
  * - materi berjenis berkas selalu punya minimal satu lampiran aktif;
+ * - materi terbit yang belum pernah diumumkan diantrekan untuk notifikasi "materi baru"
+ *   (MaterialNotificationService; sekali saja, terbit ulang tidak mengumumkan lagi);
  * - hapus = soft delete berantai (lampiran dan catatan baca ikut), berkas tetap di disk.
  */
 class MaterialService
@@ -31,6 +33,7 @@ class MaterialService
         protected CourseSectionService $sections,
         protected AttachmentService $attachments,
         protected RichTextSanitizer $sanitizer,
+        protected MaterialNotificationService $notifier,
     ) {}
 
     /**
@@ -59,6 +62,8 @@ class MaterialService
                 $this->attachments->storeMany($material, $files, $actor);
             }
 
+            $this->notifier->queueAnnouncement($material);
+
             return $material;
         });
     }
@@ -77,6 +82,8 @@ class MaterialService
             if ($material->jenis === MaterialType::File && $files !== []) {
                 $this->attachments->storeMany($material, $files, $actor);
             }
+
+            $this->notifier->queueAnnouncement($material);
 
             return $material;
         });
@@ -113,6 +120,7 @@ class MaterialService
     public function setPublished(Material $material, bool $terbit): Material
     {
         $material->forceFill(['terbit' => $terbit])->save();
+        $this->notifier->queueAnnouncement($material);
 
         return $material;
     }

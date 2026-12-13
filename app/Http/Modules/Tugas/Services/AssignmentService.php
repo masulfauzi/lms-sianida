@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  * - isian yang tidak relevan dengan cara_kumpul dikosongkan (mis. luring tanpa jenis_file);
  * - mengubah tenggat menghitung ulang `terlambat` semua jawaban dari `pertama_dikumpulkan_pada`
  *   (tenggat diperpanjang menghapus tanda terlambat, dipersingkat bisa menambahkannya);
+ * - tugas terbit yang belum pernah diumumkan diantrekan untuk notifikasi "tugas baru"
+ *   (AssignmentNotificationService; sekali saja, terbit ulang tidak mengumumkan lagi);
  * - hapus = soft delete berantai (lampiran, jawaban, lampiran jawaban), berkas tetap di disk.
  */
 class AssignmentService
@@ -34,6 +36,7 @@ class AssignmentService
         protected CourseSectionService $sections,
         protected AttachmentService $attachments,
         protected RichTextSanitizer $sanitizer,
+        protected AssignmentNotificationService $notifier,
     ) {}
 
     /**
@@ -52,6 +55,7 @@ class AssignmentService
             ])->save();
 
             $this->attachments->storeMany($assignment, $files, $actor);
+            $this->notifier->queueAnnouncement($assignment);
 
             return $assignment;
         });
@@ -73,6 +77,7 @@ class AssignmentService
             }
 
             $this->attachments->storeMany($assignment, $files, $actor);
+            $this->notifier->queueAnnouncement($assignment);
 
             return $assignment;
         });
@@ -89,6 +94,7 @@ class AssignmentService
     public function setPublished(Assignment $assignment, bool $terbit): Assignment
     {
         $assignment->forceFill(['terbit' => $terbit])->save();
+        $this->notifier->queueAnnouncement($assignment);
 
         return $assignment;
     }

@@ -33,10 +33,15 @@ use Illuminate\Validation\ValidationException;
  *   jawaban lalu dikembalikan) mendapat `pertama_dikumpulkan_pada` saat revisinya dikumpulkan.
  * - Guru/admin menilai siswa mana pun di course (membuat baris bila belum ada, termasuk tugas luring)
  *   dan mengembalikan jawaban dikumpulkan/dinilai untuk revisi (nilai dikosongkan, komentar wajib).
+ * - Notifikasi (setelah commit, lewat antrean): mengumpulkan -> ringkasan "jawaban masuk" ke guru;
+ *   menilai -> "nilai keluar"; mengembalikan -> "tugas dikembalikan" (AssignmentNotificationService).
  */
 class SubmissionService
 {
-    public function __construct(protected AttachmentService $attachments) {}
+    public function __construct(
+        protected AttachmentService $attachments,
+        protected AssignmentNotificationService $notifier,
+    ) {}
 
     public function find(Assignment $assignment, User $siswa): ?Submission
     {
@@ -71,7 +76,7 @@ class SubmissionService
      */
     public function save(Assignment $assignment, User $siswa, array $data, array $files, bool $submit): Submission
     {
-        return $this->upsert($assignment, $siswa, function (Submission $submission) use ($assignment, $siswa, $data, $files, $submit) {
+        $submission = $this->upsert($assignment, $siswa, function (Submission $submission) use ($assignment, $siswa, $data, $files, $submit) {
             $this->ensureEditable($assignment, $submission, $submit);
 
             $cara = $assignment->cara_kumpul;
@@ -111,6 +116,12 @@ class SubmissionService
                 $submission->dikumpulkan_pada = $now;
             }
         });
+
+        if ($submit) {
+            $this->notifier->submissionReceived($assignment, $siswa);
+        }
+
+        return $submission;
     }
 
     /**
@@ -119,13 +130,17 @@ class SubmissionService
      */
     public function grade(Assignment $assignment, User $siswa, User $grader, float $nilai, ?string $umpanBalik): Submission
     {
-        return $this->upsert($assignment, $siswa, function (Submission $submission) use ($grader, $nilai, $umpanBalik) {
+        $submission = $this->upsert($assignment, $siswa, function (Submission $submission) use ($grader, $nilai, $umpanBalik) {
             $submission->status = SubmissionStatus::Dinilai;
             $submission->nilai = number_format($nilai, 2, '.', '');
             $submission->umpan_balik = $this->cleanText($umpanBalik);
             $submission->dinilai_oleh = $grader->id;
             $submission->dinilai_pada = now();
         });
+
+        $this->notifier->graded($assignment, $siswa);
+
+        return $submission;
     }
 
     /**
@@ -134,7 +149,7 @@ class SubmissionService
      */
     public function returnForRevision(Assignment $assignment, User $siswa, User $grader, string $komentar): Submission
     {
-        return $this->upsert($assignment, $siswa, function (Submission $submission) use ($assignment, $grader, $komentar) {
+        $submission = $this->upsert($assignment, $siswa, function (Submission $submission) use ($assignment, $grader, $komentar) {
             if (! $assignment->cara_kumpul->isOnline()) {
                 throw ValidationException::withMessages(['umpan_balik' => 'Tugas luring tidak bisa dikembalikan untuk revisi.']);
             }
@@ -149,6 +164,10 @@ class SubmissionService
             $submission->dinilai_oleh = $grader->id;
             $submission->dinilai_pada = now();
         });
+
+        $this->notifier->returned($assignment, $siswa);
+
+        return $submission;
     }
 
     protected function ensureEditable(Assignment $assignment, Submission $submission, bool $submit): void

@@ -7,7 +7,9 @@ use App\Http\Modules\Course\Enums\CourseStatus;
 use App\Http\Modules\Course\Enums\MemberRole;
 use App\Http\Modules\Course\Models\Course;
 use App\Http\Modules\Course\Models\CourseMember;
+use App\Http\Modules\Course\Models\CourseSection;
 use App\Http\Modules\Periode\Services\PeriodeAktif;
+use App\Http\Modules\Periode\Services\TahunAjaranService;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -18,7 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Logika bisnis course dan aturan "tampil" (docs/RENCANA-LMS.md, bagian Course).
- * API publik untuk modul lain (Materi, Tugas): isVisibleTo(), canManage(), isSiswaMember(), siswaOf().
+ * API publik untuk modul lain (Materi, Tugas): isVisibleTo(), canManage(), isSiswaMember(), siswaOf(),
+ * dan untuk proses tanpa sesi (antrean, scheduler): isOpenToSiswa(), openSectionsQuery(), activeSiswaQuery().
  *
  * Tampil, selalu dibatasi periode aktif sesi (PeriodeAktif):
  * - admin (permission course.semua): semua course pada periode aktif sesinya;
@@ -27,7 +30,10 @@ use Illuminate\Validation\ValidationException;
  */
 class CourseService
 {
-    public function __construct(protected PeriodeAktif $periode) {}
+    public function __construct(
+        protected PeriodeAktif $periode,
+        protected TahunAjaranService $tahunAjaran,
+    ) {}
 
     /**
      * Query course yang boleh dilihat pengguna pada periode aktif sesinya.
@@ -115,6 +121,58 @@ class CourseService
             MemberRole::Siswa => $this->periode->isDefault() && $course->isPublished(),
             null => false,
         };
+    }
+
+    /**
+     * Course terlihat oleh siswa anggotanya, tanpa melihat sesi (untuk antrean/scheduler, mis. notifikasi):
+     * belum dihapus, terbit, dan di tahun ajaran default saat ini. Padanan isVisibleTo() untuk siswa.
+     */
+    public function isOpenToSiswa(Course $course): bool
+    {
+        return ! $course->trashed()
+            && $course->isPublished()
+            && $course->tahun_ajaran_id === $this->tahunAjaran->default()?->id;
+    }
+
+    /**
+     * Section yang saat ini terlihat oleh siswa anggota: section tampil dan sudah dibuka, di course
+     * terbit (belum dihapus) pada tahun ajaran default. Tanpa sesi (antrean/scheduler).
+     *
+     * @return Builder<CourseSection>
+     */
+    public function openSectionsQuery(): Builder
+    {
+        $defaultId = $this->tahunAjaran->default()?->id;
+
+        return CourseSection::query()
+            ->visibleToSiswa()
+            ->whereHas('course', fn (Builder $q) => $q
+                ->where('status', CourseStatus::Terbit->value)
+                ->where('tahun_ajaran_id', $defaultId ?? ''));
+    }
+
+    /**
+     * Siswa anggota aktif yang akunnya belum dihapus dan tidak dinonaktifkan (penerima notifikasi).
+     *
+     * @return Builder<User>
+     */
+    public function activeSiswaQuery(Course $course): Builder
+    {
+        return User::query()
+            ->active()
+            ->whereIn('id', $course->members()->where('peran', MemberRole::Siswa->value)->select('user_id'));
+    }
+
+    /**
+     * Guru anggota aktif yang akunnya belum dihapus dan tidak dinonaktifkan (penerima notifikasi).
+     *
+     * @return Builder<User>
+     */
+    public function activeGuruQuery(Course $course): Builder
+    {
+        return User::query()
+            ->active()
+            ->whereIn('id', $course->members()->where('peran', MemberRole::Guru->value)->select('user_id'));
     }
 
     /**

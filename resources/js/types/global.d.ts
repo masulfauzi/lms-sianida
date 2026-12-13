@@ -1,6 +1,7 @@
 import type { Directive } from 'vue';
 import type { Auth } from '@/types/auth';
 import type { ModuleMenuGroup } from '@/types/navigation';
+import type { NotificationSummary } from '@/types/notifikasi';
 
 // Extend ImportMeta interface for Vite...
 declare module 'vite/client' {
@@ -21,6 +22,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             menu: ModuleMenuGroup[];
+            notifikasi: NotificationSummary | null;
             sidebarOpen: boolean;
             [key: string]: unknown;
         };

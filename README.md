@@ -6,19 +6,20 @@ arsitektur modul dan peran admin/guru/siswa.
 
 ## Fitur
 
-| Modul        | Isi                                                                                                                                                                                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pengguna** | Admin mengelola akun guru, siswa, dan admin (nonaktif, hapus/pulihkan).                                                                                                                                                                             |
-| **Periode**  | Tahun ajaran dan default; guru/admin bisa berpindah periode per sesi (termasuk periode lama).                                                                                                                                                       |
-| **Course**   | Course per tahun ajaran (draf/terbit/arsip), beberapa guru, anggota siswa, kode gabung (dengan rate limit), section dengan jadwal tampil.                                                                                                           |
-| **Materi**   | Materi teks berformat, berkas, tautan, video YouTube/Vimeo; draf/terbit, urutan, hapus/pulihkan; catatan buka/selesai, tracking per materi, dan progress siswa.                                                                                     |
-| **Tugas**    | Tugas berkas/teks/keduanya/luring dengan waktu buka, tenggat, dan batas terlambat; draf dan pengumpulan siswa, penilaian (desimal) dan umpan balik, pengembalian untuk revisi, tracking per tugas, rekap siswa × tugas, dan pengingat di dashboard. |
+| Modul                 | Isi                                                                                                                                                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pengguna**          | Admin mengelola akun guru, siswa, dan admin (nonaktif, hapus/pulihkan).                                                                                                                                                                             |
+| **Periode**           | Tahun ajaran dan default; guru/admin bisa berpindah periode per sesi (termasuk periode lama).                                                                                                                                                       |
+| **Course**            | Course per tahun ajaran (draf/terbit/arsip), beberapa guru, anggota siswa, kode gabung (dengan rate limit), section dengan jadwal tampil.                                                                                                           |
+| **Materi**            | Materi teks berformat, berkas, tautan, video YouTube/Vimeo; draf/terbit, urutan, hapus/pulihkan; catatan buka/selesai, tracking per materi, dan progress siswa.                                                                                     |
+| **Tugas**             | Tugas berkas/teks/keduanya/luring dengan waktu buka, tenggat, dan batas terlambat; draf dan pengumpulan siswa, penilaian (desimal) dan umpan balik, pengembalian untuk revisi, tracking per tugas, rekap siswa × tugas, dan pengingat di dashboard. |
+| **Notifikasi** (core) | Notifikasi di aplikasi (lonceng di header): tugas/materi baru, nilai keluar, tugas dikembalikan, ringkasan jawaban masuk untuk guru, pengingat tenggat 24 jam dan 3 jam; bisa dimatikan per jenis.                                                  |
 
 Lampiran (materi, tugas, jawaban) disimpan di disk privat dan hanya bisa diunduh
 lewat route yang diotorisasi. Semua tabel domain memakai UUID dan soft delete
 berantai. Rencana dan keputusan desain: [docs/RENCANA-LMS.md](docs/RENCANA-LMS.md).
-Belum tersedia (ditunda): ekspor nilai Excel, salin course, impor siswa,
-pengumuman, kuis, forum, presensi.
+Belum tersedia (ditunda): salin course, impor siswa, pengumuman, kuis, forum,
+presensi, notifikasi email/WhatsApp.
 
 Tidak ada pendaftaran mandiri: `/register` dimatikan dan akun hanya dibuat oleh
 admin lewat modul Pengguna. Akun admin pertama dibuat oleh seeder (lihat di
@@ -97,10 +98,30 @@ docker compose exec app php artisan db:seed
 Buka <http://localhost:8000>. Setelah itu cukup:
 
 ```bash
-docker compose up -d                        # menyalakan
+docker compose up -d                        # menyalakan app, queue, dan scheduler
 docker compose logs -f app                  # melihat log
 docker compose exec app npm run build       # setelah mengubah frontend
+docker compose restart queue                # setelah mengubah kode PHP (worker menyimpan kode di memori)
 docker compose down                         # mematikan
+```
+
+**Antrean dan scheduler.** `docker compose up -d` juga menyalakan dua container dari image dan
+volume yang sama dengan `app` (tanpa port, di `dev-net`, memakai `.env` yang sama):
+
+- `queue` — `php artisan queue:work` (antrean `database`, maks. 3 percobaan, worker diganti tiap jam).
+  Notifikasi (tugas/materi baru ke semua siswa, nilai, ringkasan jawaban masuk, pengingat) dibuat
+  di sini, bukan saat request. Bila container ini mati, notifikasi menumpuk di tabel `jobs` dan
+  terkirim setelah worker hidup lagi.
+- `scheduler` — `php artisan schedule:work`; tiap jam menjalankan `tugas:umumkan`, `materi:umumkan`
+  (mengumumkan item yang baru terlihat siswa) dan `tugas:pengingat-tenggat`.
+
+```bash
+docker compose ps                                   # status app, queue, scheduler
+docker compose logs -f queue scheduler              # log worker dan scheduler
+docker compose exec app php artisan schedule:list   # jadwal dan waktu jalan berikutnya
+docker compose exec app php artisan queue:failed    # job gagal (setelah 3 percobaan)
+docker compose exec app php artisan queue:retry all # ulangi job gagal
+docker compose exec app php artisan tugas:pengingat-tenggat   # jalankan manual (aman diulang)
 ```
 
 Email tidak benar-benar dikirim; isinya (termasuk tautan verifikasi) ditulis ke

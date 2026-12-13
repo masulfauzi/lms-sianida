@@ -42,6 +42,9 @@ berlaku untuk tabel domain baru.
   sekali; hanya tugas yang benar-benar terlihat oleh siswa itu.
 - Pengaturan: pengguna dapat mematikan jenis notifikasi tertentu.
 - Modul pengirim notifikasi tetap mengikuti arah ketergantungan antarmodul.
+- Rincian implementasi dan keputusan (pengumuman sekali via `diumumkan_pada`, pemindai tiap jam untuk
+  item yang baru terlihat, aturan pengingat yang terlewat, penyimpanan pengaturan): lihat
+  `docs/ARSITEKTUR-MODUL.md`, bagian "Notifikasi di aplikasi".
 
 ## Tahap C — Kalender tenggat
 
