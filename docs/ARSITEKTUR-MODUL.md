@@ -97,8 +97,9 @@ hilang (tabel di database tetap ada; buat migration penghapusan bila perlu).
 - `providers`: service provider modul (FQCN). Dipakai bila modul perlu mendaftarkan sesuatu saat
   boot, mis. modul Periode membagikan prop Inertia `periode` lewat `Inertia::share()` sehingga
   `HandleInertiaRequests` (core) tidak perlu mengenal modul.
-- `seeders`: seeder **wajib** (FQCN) yang ikut dijalankan `DatabaseSeeder`, urut sesuai urutan
-  modul. Harus idempoten dan aman untuk produksi. Seeder data contoh tetap dijalankan manual.
+- `seeders`: seeder (FQCN) yang ikut dijalankan `DatabaseSeeder`, urut sesuai urutan
+  modul. Harus idempoten dan aman untuk produksi. Seeder data contoh hanya boleh didaftarkan di sini
+  bila ia tidak melakukan apa pun di luar `APP_ENV=local` (contoh: `CourseDemoSeeder`).
 
 ## Aturan
 
@@ -266,8 +267,11 @@ Tabel `tahun_ajaran` (lihat `docs/RENCANA-LMS.md`). Admin mengelolanya di menu *
   mengganti default melepas yang lama lalu memasang yang baru dalam satu transaksi berkunci,
   default tidak bisa dihapus sebelum tahun ajaran lain dijadikan default, dan pemulihan tidak
   pernah menjadikan default.
-- **Hapus berantai**: `TahunAjaran::cascadeSoftDeletes()` masih kosong; tahap 3 menambahkan relasi
-  `courses` di sana.
+- **Hapus berantai**: modul hilir mendaftarkan turunannya lewat
+  `TahunAjaranService::registerChildren('courses', fn (TahunAjaran $t) => $t->hasMany(Course::class, ...))`
+  dari service provider-nya (relasi dinamis `resolveRelationUsing` + `CascadesSoftDeletes::cascadeSoftDeletesTo()`).
+  Periode tidak mengimpor kelas modul hilir sehingga dependensi tetap satu arah (Course → Periode);
+  `TahunAjaran::cascadeSoftDeletes()` hanya berisi turunan milik modul Periode sendiri (saat ini kosong).
 - **Periode aktif per sesi**: `App\Http\Modules\Periode\Services\PeriodeAktif` adalah satu-satunya
   penentu periode aktif dan API untuk modul lain (`get()`, `id()`, `isDefault()`). Guru dan admin
   (permission `periode.pindah`) memakai pilihan di sesi (kunci `periode_aktif`) bila tahun
@@ -281,3 +285,46 @@ Tabel `tahun_ajaran` (lihat `docs/RENCANA-LMS.md`). Admin mengelolanya di menu *
 - Seeder wajib `TahunAjaranSeeder` membuat 2026/2027 (default bila belum ada default) dan
   2025/2026; idempoten, tidak membuat ulang tahun ajaran yang sudah dihapus, dan tidak pernah
   mengubah default yang sudah ada.
+
+## Modul Course
+
+Tabel `courses`, `course_members`, `course_sections` (lihat `docs/RENCANA-LMS.md`). Menu **Course**
+(grup Akademik). Logika di `CourseService` (tampil, buat, kode gabung), `CourseMemberService`
+(anggota, gabung dengan kode), dan `CourseSectionService` (section, urutan). Modul hilir (Materi,
+Tugas) memakai `CourseService::isVisibleTo()`, `canManage()`, dan `siswaOf()`.
+
+- **Permission** (module.json): `course.lihat` (guru, siswa), `course.tambah`, `course.ubah`,
+  `course.anggota`, `course.section` (guru), `course.gabung` (siswa); khusus admin: `course.semua`
+  (lihat dan kelola semua course di periode aktif), `course.hapus`, `course.pulihkan`.
+- **Tampil** (satu aturan untuk daftar dan URL langsung, `CourseService::visibleQuery()` dan
+  `isVisibleTo()`): admin semua course di periode aktif sesinya; guru course yang ia ajar (anggota
+  guru aktif) di periode aktif sesinya, termasuk draft; siswa course terbit tempat ia anggota siswa
+  aktif di periode default. Course di luar aturan ini dijawab **404** di semua route (tidak membocorkan
+  keberadaannya); terlihat tetapi tidak boleh dikelola dijawab **403**. Form Request memeriksa
+  otorisasi sebelum validasi.
+- **Kelola**: guru hanya course yang ia ajar (termasuk di periode lama setelah pindah periode;
+  semua perubahan diizinkan), admin semua course di periode aktif sesinya. Hapus/pulihkan course
+  hanya admin; hapus berantai ke anggota dan section, dan ikut terhapus/dipulihkan bersama tahun
+  ajarannya.
+- **Buat course**: pada periode aktif sesi. Guru pembuat otomatis menjadi anggota guru; admin wajib
+  memilih minimal satu guru pengampu. Status `draft`/`terbit`/`arsip`.
+- **Kode gabung**: 7 karakter dari `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (tanpa 0/O/1/I/L), unik di
+  antara course aktif (`uniqueActive`), tidak peka huruf besar/kecil dan spasi/tanda hubung saat
+  diketik. Guru dapat membuat ulang kode dan mematikan `gabung_aktif`. Bila course dipulihkan dan
+  kodenya sudah dipakai course aktif lain, kodenya diganti otomatis.
+- **Gabung dengan kode** (siswa): hanya course terbit, `gabung_aktif`, di periode default. Pesan gagal
+  seragam. Rate limit: 5 percobaan per menit per akun dan 30 percobaan gagal per menit per IP. Sudah
+  anggota: tanpa perubahan (pesan info). Pernah dikeluarkan: baris lama dipulihkan.
+- **Anggota**: guru/admin menambahkan akun aktif (belum dihapus/dinonaktifkan) berperan siswa atau
+  guru; mengeluarkan = soft delete; menambahkan lagi memulihkan baris lama dengan `peran`,
+  `cara_masuk`, `ditambahkan_oleh`, dan `bergabung_pada` diperbarui sesuai cara masuk terakhir. Guru
+  terakhir tidak bisa dikeluarkan.
+- **Section**: urutan `urutan` (naik/turun, dinormalkan 1..n di server), `tampil`, dan `tampil_mulai`.
+  Siswa hanya melihat section yang tampil dan sudah dibuka; guru/admin melihat semua dengan tanda.
+- **Slot** `Dashboard.vue`: "Course saya" (prop `courseSaya`, hanya dihitung di dashboard).
+- **Data demo** `CourseDemoSeeder` (didaftarkan di `seeders`, ikut `php artisan db:seed`): hanya
+  berjalan bila `APP_ENV=local` dan `SEED_ADMIN_PASSWORD` terisi (dipakai sebagai kata sandi akun
+  demo; tidak ada kata sandi bawaan). Membuat `guru.demo@mail.com`, `siswa1.demo@mail.com`,
+  `siswa2.demo@mail.com` (kata sandi akun yang sudah ada tidak diubah, akun terhapus tidak dibuat ulang)
+  dan course "Course Demo" (kode `DEMO-01`, terbit) di periode default dengan dua section dan kedua
+  siswa sebagai anggota. Idempoten; course demo yang pernah ada (termasuk terhapus) tidak dibuat ulang.

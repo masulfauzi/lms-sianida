@@ -40,6 +40,13 @@ trait CascadesSoftDeletes
     protected mixed $cascadeDeletedAt = null;
 
     /**
+     * Relasi turunan yang didaftarkan dari luar model (mis. oleh modul hilir), per kelas model.
+     *
+     * @var array<class-string, list<string>>
+     */
+    protected static array $registeredCascadeSoftDeletes = [];
+
+    /**
      * `deleted_at` disimpan dan dibaca dengan presisi mikrodetik.
      */
     public function initializeCascadesSoftDeletes(): void
@@ -55,6 +62,33 @@ trait CascadesSoftDeletes
     public function cascadeSoftDeletes(): array
     {
         return [];
+    }
+
+    /**
+     * Daftarkan relasi turunan tambahan dari luar model, agar modul hulu tidak perlu mengenal
+     * modul hilir. Relasinya sendiri didaftarkan pemanggil lewat `Model::resolveRelationUsing()`.
+     * Idempoten (aman dipanggil berulang, mis. setiap boot aplikasi di test).
+     */
+    public static function cascadeSoftDeletesTo(string $relation): void
+    {
+        $current = static::$registeredCascadeSoftDeletes[static::class] ?? [];
+
+        if (! in_array($relation, $current, true)) {
+            static::$registeredCascadeSoftDeletes[static::class] = [...$current, $relation];
+        }
+    }
+
+    /**
+     * Semua relasi yang ikut berantai: cascadeSoftDeletes() milik model + yang didaftarkan dari luar.
+     *
+     * @return list<string>
+     */
+    public function cascadeSoftDeleteRelations(): array
+    {
+        return array_values(array_unique([
+            ...$this->cascadeSoftDeletes(),
+            ...(static::$registeredCascadeSoftDeletes[static::class] ?? []),
+        ]));
     }
 
     /**
@@ -154,7 +188,7 @@ trait CascadesSoftDeletes
     {
         $deletedAt = $this->{$this->getDeletedAtColumn()};
 
-        foreach ($this->cascadeSoftDeletes() as $name) {
+        foreach ($this->cascadeSoftDeleteRelations() as $name) {
             $this->cascadeRelation($name)->lazyById()->each(function (Model $child) use ($deletedAt) {
                 $this->ensureCascadable($child);
 
@@ -168,7 +202,7 @@ trait CascadesSoftDeletes
 
     protected function cascadeRestoreChildren(string $deletedAt): void
     {
-        foreach ($this->cascadeSoftDeletes() as $name) {
+        foreach ($this->cascadeSoftDeleteRelations() as $name) {
             $relation = $this->cascadeRelation($name);
             $related = $relation->getRelated();
             $this->ensureCascadable($related);
@@ -190,6 +224,7 @@ trait CascadesSoftDeletes
      */
     protected function cascadeRelation(string $name): HasOneOrMany
     {
+        // Juga mendukung relasi dinamis (resolveRelationUsing) yang didaftarkan modul hilir.
         $relation = $this->{$name}();
 
         if (! $relation instanceof HasOneOrMany) {

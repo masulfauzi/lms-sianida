@@ -1,0 +1,52 @@
+{
+    "name": "Course",
+    "label": "Course",
+    "description": "Course per tahun ajaran: anggota (guru dan siswa), kode gabung, dan section.",
+    "icon": "book-open",
+    "order": 850,
+    "menu": [
+        {
+            "label": "Course",
+            "route": "course.index",
+            "permission": "course.lihat",
+            "group": "Akademik",
+            "order": 100
+        }
+    ],
+    "permissions": {
+        "course.lihat": {
+            "label": "Lihat course yang diikuti/diajar",
+            "roles": ["guru", "siswa"]
+        },
+        "course.semua": {
+            "label": "Lihat & kelola semua course di periode aktif",
+            "roles": []
+        },
+        "course.tambah": { "label": "Buat course", "roles": ["guru"] },
+        "course.ubah": {
+            "label": "Ubah course yang diajar (pengaturan, status, kode gabung)",
+            "roles": ["guru"]
+        },
+        "course.anggota": {
+            "label": "Kelola anggota course yang diajar",
+            "roles": ["guru"]
+        },
+        "course.section": {
+            "label": "Kelola section course yang diajar",
+            "roles": ["guru"]
+        },
+        "course.gabung": {
+            "label": "Bergabung ke course dengan kode",
+            "roles": ["siswa"]
+        },
+        "course.hapus": { "label": "Hapus course", "roles": [] },
+        "course.pulihkan": {
+            "label": "Lihat & pulihkan course terhapus",
+            "roles": []
+        }
+    },
+    "providers": ["App\\Http\\Modules\\Course\\CourseServiceProvider"],
+    "seeders": [
+        "App\\Http\\Modules\\Course\\Database\\Seeders\\CourseDemoSeeder"
+    ]
+}

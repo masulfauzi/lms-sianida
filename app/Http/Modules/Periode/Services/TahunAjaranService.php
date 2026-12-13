@@ -3,7 +3,10 @@
 namespace App\Http\Modules\Periode\Services;
 
 use App\Http\Modules\Periode\Models\TahunAjaran;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +18,22 @@ use Illuminate\Validation\ValidationException;
  */
 class TahunAjaranService
 {
+    /**
+     * Titik daftar untuk modul hilir yang punya data per tahun ajaran (mis. Course):
+     * relasi `$relation` ditambahkan ke TahunAjaran dan ikut soft delete/pulih berantai.
+     * Dengan begini dependensi tetap satu arah (modul hilir -> Periode); Periode tidak
+     * mengimpor kelas modul hilir. Dipanggil dari service provider modul hilir.
+     *
+     * @template TRelated of Model
+     *
+     * @param  Closure(TahunAjaran): HasMany<TRelated, TahunAjaran>  $resolver
+     */
+    public static function registerChildren(string $relation, Closure $resolver): void
+    {
+        TahunAjaran::resolveRelationUsing($relation, $resolver);
+        TahunAjaran::cascadeSoftDeletesTo($relation);
+    }
+
     /**
      * @return LengthAwarePaginator<int, TahunAjaran>
      */

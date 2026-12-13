@@ -48,8 +48,9 @@ class TahunAjaran extends Model
     }
 
     /**
-     * Turunan yang ikut di-soft-delete dan dipulihkan bersama tahun ajaran.
-     * Tahap 3: tambahkan relasi `courses` (courses.tahun_ajaran_id) di sini.
+     * Turunan milik modul ini yang ikut di-soft-delete dan dipulihkan bersama tahun ajaran.
+     * Modul hilir (mis. Course) tidak ditulis di sini agar Periode tidak bergantung padanya;
+     * mereka mendaftar lewat TahunAjaranService::registerChildren() (lihat CourseServiceProvider).
      *
      * @return list<string>
      */

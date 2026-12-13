@@ -17,7 +17,8 @@ class TahunAjaranFactory extends Factory
      */
     public function definition(): array
     {
-        $year = fake()->unique()->numberBetween(2000, 2099);
+        // Di luar tahun yang dipakai test secara eksplisit (tahun(2020..2030)) agar tidak bentrok nama unik.
+        $year = fake()->unique()->numberBetween(2040, 2999);
 
         return [
             'nama' => $year.'/'.($year + 1),

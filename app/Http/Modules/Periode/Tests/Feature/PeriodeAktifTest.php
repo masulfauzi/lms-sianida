@@ -288,7 +288,8 @@ class PeriodeAktifTest extends TestCase
 
         DB::enableQueryLog();
         $this->actingAs($guru)->get(route('dashboard'))->assertOk();
-        $queries = collect(DB::getQueryLog())->filter(fn (array $q) => str_contains($q['query'], 'tahun_ajaran'))->count();
+        // Hanya query ke tabel tahun_ajaran (bukan query modul lain yang memfilter tahun_ajaran_id).
+        $queries = collect(DB::getQueryLog())->filter(fn (array $q) => preg_match('/from ["`]tahun_ajaran["`]/', $q['query']) === 1)->count();
 
         // Satu untuk default, satu untuk daftar pilihan.
         $this->assertLessThanOrEqual(2, $queries);
