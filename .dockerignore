@@ -1,1 +1,3 @@
+# Build context hanya butuh konfigurasi PHP; kode di-mount sebagai volume.
 *
+!docker/php/
