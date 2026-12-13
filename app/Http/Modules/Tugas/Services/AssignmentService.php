@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  * - instruksi disanitasi di server; berkas instruksi lewat lampiran core (alias "tugas");
  * - urutan berbagi ruang dengan materi di section yang sama (SectionItemService modul Course);
  * - isian yang tidak relevan dengan cara_kumpul dikosongkan (mis. luring tanpa jenis_file);
- * - mengubah tenggat menghitung ulang `terlambat` jawaban yang sudah dikumpulkan;
+ * - mengubah tenggat menghitung ulang `terlambat` semua jawaban dari `pertama_dikumpulkan_pada`
+ *   (tenggat diperpanjang menghapus tanda terlambat, dipersingkat bisa menambahkannya);
  * - hapus = soft delete berantai (lampiran, jawaban, lampiran jawaban), berkas tetap di disk.
  */
 class AssignmentService
@@ -131,20 +132,24 @@ class AssignmentService
     }
 
     /**
-     * `terlambat` = dikumpulkan_pada melewati tenggat, untuk semua jawaban yang pernah dikumpulkan.
+     * `terlambat` = pertama_dikumpulkan_pada melewati tenggat (sama dengan SubmissionService), untuk
+     * semua jawaban tugas ini termasuk yang terhapus; yang belum pernah dikumpulkan tidak terlambat.
      */
     protected function recomputeLateness(Assignment $assignment): void
     {
-        $query = fn () => Submission::query()->where('assignment_id', $assignment->id)->whereNotNull('dikumpulkan_pada');
+        $query = fn () => Submission::withTrashed()->where('assignment_id', $assignment->id);
 
         if ($assignment->tenggat === null) {
-            $query()->update(['terlambat' => false]);
+            $query()->where('terlambat', true)->update(['terlambat' => false]);
 
             return;
         }
 
-        $query()->where('dikumpulkan_pada', '>', $assignment->tenggat)->update(['terlambat' => true]);
-        $query()->where('dikumpulkan_pada', '<=', $assignment->tenggat)->update(['terlambat' => false]);
+        $query()->where('pertama_dikumpulkan_pada', '>', $assignment->tenggat)->update(['terlambat' => true]);
+        $query()->where(fn ($q) => $q
+            ->whereNull('pertama_dikumpulkan_pada')
+            ->orWhere('pertama_dikumpulkan_pada', '<=', $assignment->tenggat))
+            ->update(['terlambat' => false]);
     }
 
     /**

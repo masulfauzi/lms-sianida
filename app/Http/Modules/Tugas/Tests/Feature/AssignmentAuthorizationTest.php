@@ -47,7 +47,7 @@ class AssignmentAuthorizationTest extends TugasTestCase
     protected const array MANAGE = ['create', 'store', 'edit', 'update', 'terbit', 'pindah', 'lampiran.destroy', 'terhapus', 'destroy'];
 
     /** Route penilaian (tugas.nilai). */
-    protected const array GRADE = ['rekap', 'tracking', 'jawaban.show', 'nilai', 'kembalikan'];
+    protected const array GRADE = ['rekap', 'rekap.excel', 'tracking', 'jawaban.show', 'nilai', 'kembalikan'];
 
     /**
      * Semua route tugas: [method, url, data]. destroy terakhir.
@@ -74,6 +74,7 @@ class AssignmentAuthorizationTest extends TugasTestCase
             'lampiran.destroy' => ['delete', route('tugas.lampiran.destroy', [$assignment, $attachment])],
             'terhapus' => ['get', route('tugas.terhapus', $course)],
             'rekap' => ['get', route('tugas.rekap', $course)],
+            'rekap.excel' => ['get', route('tugas.rekap.excel', $course)],
             'tracking' => ['get', route('tugas.tracking', $assignment)],
             'jawaban.show' => ['get', route('tugas.jawaban.show', $siswa)],
             'nilai' => ['put', route('tugas.nilai', $siswa), ['nilai' => 80]],
@@ -106,7 +107,7 @@ class AssignmentAuthorizationTest extends TugasTestCase
         $this->actingAs($this->userWithRole(null));
 
         foreach ($this->routes() as $name => $route) {
-            $this->assertContains($this->hit(...$route)->status(), [403, 404], "Route {$name} seharusnya ditolak.");
+            $this->assertContains($this->hit(...$route)->getStatusCode(), [403, 404], "Route {$name} seharusnya ditolak.");
         }
 
         $this->get(route('lampiran.unduh', $this->attachment))->assertNotFound();
@@ -147,7 +148,7 @@ class AssignmentAuthorizationTest extends TugasTestCase
                 }
 
                 $response = $this->hit(...$route);
-                $this->assertContains($response->status(), [200, 302], "Route {$name} untuk {$user->email}: {$response->status()}");
+                $this->assertContains($response->getStatusCode(), [200, 302], "Route {$name} untuk {$user->email}: {$response->getStatusCode()}");
                 $response->assertSessionHasNoErrors();
             }
 
@@ -173,7 +174,7 @@ class AssignmentAuthorizationTest extends TugasTestCase
         $this->actingAs($other);
 
         foreach ($this->routes() as $name => $route) {
-            $this->assertSame(404, $this->hit(...$route)->status(), "Route {$name}");
+            $this->assertSame(404, $this->hit(...$route)->getStatusCode(), "Route {$name}");
         }
 
         $this->get(route('lampiran.unduh', $this->attachment))->assertNotFound();

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
+import { Download } from '@lucide/vue';
 import GradingController from '@/actions/App/Http/Modules/Tugas/Controllers/GradingController';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatDateTime } from '@/lib/format';
 import { index } from '@/routes/course';
@@ -53,10 +55,22 @@ function cell(row: RecapRow, assignment: RecapAssignment) {
     <Head :title="`Rekap tugas ${course.nama}`" />
 
     <div class="flex flex-col gap-6 p-4">
-        <Heading
-            :title="course.nama"
-            :description="`Rekap tugas siswa: nilai (bila sudah dinilai) atau status pengumpulan per tugas. Progress dihitung dari ${total_terbit} tugas terbit.`"
-        />
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <Heading
+                :title="course.nama"
+                :description="`Rekap tugas siswa: nilai (bila sudah dinilai) atau status pengumpulan per tugas. Progress dihitung dari ${total_terbit} tugas terbit.`"
+            />
+            <!-- Unduhan berkas biasa (bukan kunjungan Inertia). -->
+            <Button variant="outline" as-child>
+                <a
+                    :href="GradingController.exportRecap.url(course.id)"
+                    download
+                >
+                    <Download />
+                    Unduh Excel
+                </a>
+            </Button>
+        </div>
 
         <CourseNav :course-id="course.id" :can="can" active="rekap-tugas" />
 
@@ -171,7 +185,8 @@ function cell(row: RecapRow, assignment: RecapAssignment) {
         </Card>
 
         <p class="text-xs text-muted-foreground">
-            Hanya baca. Ekspor Excel belum tersedia.
+            Hanya baca. Unduhan Excel memuat tugas terbit saja: sheet Nilai
+            (nilai dan rata-rata) dan sheet Status (status pengumpulan).
         </p>
     </div>
 </template>

@@ -14,6 +14,7 @@ Route::name('tugas.')->group(function () {
         Route::post('/section/{section}/tugas', [AssignmentController::class, 'store'])->name('store')->whereUuid('section');
         Route::get('/tugas-terhapus', [AssignmentController::class, 'trashed'])->name('terhapus');
         Route::get('/rekap-tugas', [GradingController::class, 'recap'])->name('rekap');
+        Route::get('/rekap-tugas/excel', [GradingController::class, 'exportRecap'])->name('rekap.excel');
     });
 
     Route::patch('/tugas/{assignment}/restore', [AssignmentController::class, 'restore'])->name('restore')->withTrashed()->whereUuid('assignment');

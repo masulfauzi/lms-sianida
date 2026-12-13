@@ -26,6 +26,7 @@ class SubmissionFactory extends Factory
             'status' => SubmissionStatus::Dikumpulkan,
             'jawaban_teks' => fake()->paragraph(),
             'dikumpulkan_pada' => now(),
+            'pertama_dikumpulkan_pada' => now(),
             'terlambat' => false,
         ];
     }

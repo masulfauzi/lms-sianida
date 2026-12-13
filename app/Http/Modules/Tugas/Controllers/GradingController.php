@@ -10,6 +10,7 @@ use App\Http\Modules\Course\Support\CoursePresenter;
 use App\Http\Modules\Tugas\Models\Assignment;
 use App\Http\Modules\Tugas\Requests\GradeRequest;
 use App\Http\Modules\Tugas\Services\AssignmentTrackingService;
+use App\Http\Modules\Tugas\Services\RecapExportService;
 use App\Http\Modules\Tugas\Services\SubmissionService;
 use App\Http\Modules\Tugas\Support\AssignmentPresenter;
 use App\Models\User;
@@ -18,9 +19,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Maatwebsite\Excel\Exporter;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Tracking per tugas, jawaban satu siswa, menilai, mengembalikan, dan rekap course
+ * Tracking per tugas, jawaban satu siswa, menilai, mengembalikan, dan rekap course (juga unduh Excel)
  * (AssignmentPolicy::grade / viewRecap: guru course atau admin dengan tugas.nilai).
  * {siswa} harus anggota siswa aktif course; selain itu 404.
  */
@@ -116,6 +119,18 @@ class GradingController extends Controller
             ...$this->tracking->recap($course),
             'can' => AssignmentController::courseAbilities($actor, $course),
         ]);
+    }
+
+    /**
+     * Unduh rekap nilai sebagai .xlsx; otorisasi sama persis dengan halaman rekap.
+     */
+    public function exportRecap(Course $course, RecapExportService $export, Exporter $excel): BinaryFileResponse
+    {
+        Gate::authorize('viewRecap', [Assignment::class, $course]);
+
+        $at = now();
+
+        return $excel->download($export->build($course, $at), $export->fileName($course, $at));
     }
 
     protected function ensureMember(User $siswa, Course $course): void

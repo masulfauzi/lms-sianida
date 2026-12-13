@@ -100,8 +100,9 @@ timestamps, `deleted_at`. Unik (course, user) untuk data aktif.
 
 `submissions` (satu baris per siswa per tugas, unik untuk data aktif): `id`,
 `assignment_id`, `siswa_id`, `status` (belum/dikumpulkan/dikembalikan/dinilai),
-`jawaban_teks`, `dikumpulkan_pada`, `terlambat`, `nilai`, `umpan_balik`,
-`dinilai_oleh`, `dinilai_pada`, timestamps, `deleted_at`.
+`jawaban_teks`, `dikumpulkan_pada`, `pertama_dikumpulkan_pada` (Tahap A
+`docs/RENCANA-FITUR-2.md`; dasar `terlambat`), `terlambat`, `nilai`,
+`umpan_balik`, `dinilai_oleh`, `dinilai_pada`, timestamps, `deleted_at`.
 
 - Guru dapat menilai tanpa unggahan (tugas luring).
 - Nilai antara 0 dan `nilai_maks`.
@@ -141,5 +142,5 @@ Catatan penyesuaian terhadap rencana:
   selesai, modul Materi) dan **Rekap tugas** (siswa × tugas, jumlah tugas dikumpulkan, rata-rata nilai, modul
   Tugas), sehingga Materi dan Tugas tetap tidak saling bergantung.
 
-Ditunda: salin course, rekap nilai Excel, impor siswa, pengumuman, pengingat
+Ditunda (sebagian dilanjutkan di `docs/RENCANA-FITUR-2.md`): salin course, rekap nilai Excel, impor siswa, pengumuman, pengingat
 tenggat, kuis, rubrik, forum, presensi.

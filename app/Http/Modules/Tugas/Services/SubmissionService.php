@@ -24,9 +24,13 @@ use Illuminate\Validation\ValidationException;
  *   bila boleh terlambat; tanpa batas bila boleh terlambat tanpa batas_terlambat atau tanpa tenggat).
  *   Jawaban dikembalikan boleh diubah dan dikumpulkan ulang kapan pun sampai dinilai lagi.
  *   Jawaban dinilai tidak bisa diubah siswa.
- * - `terlambat` dihitung server: waktu pengumpulan melewati tenggat. Pengumpulan ulang revisi
- *   (dikembalikan -> dikumpulkan) mempertahankan status terlambat pengumpulan sebelumnya; bila
- *   belum pernah dikumpulkan (dinilai tanpa jawaban lalu dikembalikan) dihitung dari waktu kumpul.
+ * - `pertama_dikumpulkan_pada` diisi sekali, saat jawaban pertama kali benar-benar dikumpulkan, dan
+ *   tidak berubah oleh kumpul ulang maupun revisi; `dikumpulkan_pada` = waktu pengumpulan terakhir.
+ * - `terlambat` dihitung server dari `pertama_dikumpulkan_pada` dibandingkan tenggat (tanpa tenggat =
+ *   tidak pernah terlambat), sehingga revisi setelah dikembalikan tidak membuat jawaban terlambat dan
+ *   jawaban yang pertama kali dikumpulkan terlambat tetap terlambat. Perubahan tenggat menghitung
+ *   ulang dari kolom yang sama (AssignmentService). Jawaban yang belum pernah dikumpulkan (dinilai tanpa
+ *   jawaban lalu dikembalikan) mendapat `pertama_dikumpulkan_pada` saat revisinya dikumpulkan.
  * - Guru/admin menilai siswa mana pun di course (membuat baris bila belum ada, termasuk tugas luring)
  *   dan mengembalikan jawaban dikumpulkan/dinilai untuk revisi (nilai dikosongkan, komentar wajib).
  */
@@ -101,10 +105,8 @@ class SubmissionService
 
             if ($submit) {
                 $now = now();
-                // Revisi atas permintaan guru tidak dianggap terlambat bila jawaban awalnya tepat waktu:
-                // status terlambat jawaban yang dikembalikan tetap dari pengumpulan sebelumnya.
-                $revision = $submission->status === SubmissionStatus::Dikembalikan && $submission->dikumpulkan_pada !== null;
-                $submission->terlambat = $revision ? $submission->terlambat : $assignment->isLateAt($now);
+                $submission->pertama_dikumpulkan_pada ??= $now;
+                $submission->terlambat = $assignment->isLateAt($submission->pertama_dikumpulkan_pada);
                 $submission->status = SubmissionStatus::Dikumpulkan;
                 $submission->dikumpulkan_pada = $now;
             }

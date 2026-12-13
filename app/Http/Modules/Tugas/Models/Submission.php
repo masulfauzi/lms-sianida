@@ -24,7 +24,8 @@ use Illuminate\Support\Carbon;
  * @property string $siswa_id
  * @property SubmissionStatus $status
  * @property string|null $jawaban_teks
- * @property CarbonImmutable|null $dikumpulkan_pada
+ * @property CarbonImmutable|null $dikumpulkan_pada pengumpulan terakhir
+ * @property CarbonImmutable|null $pertama_dikumpulkan_pada pengumpulan pertama (dasar `terlambat`)
  * @property bool $terlambat
  * @property string|null $nilai
  * @property string|null $umpan_balik
@@ -58,6 +59,7 @@ class Submission extends Model
         return [
             'status' => SubmissionStatus::class,
             'dikumpulkan_pada' => 'datetime',
+            'pertama_dikumpulkan_pada' => 'datetime',
             'terlambat' => 'boolean',
             'nilai' => 'decimal:2',
             'dinilai_pada' => 'datetime',

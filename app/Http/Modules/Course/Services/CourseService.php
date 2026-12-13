@@ -292,6 +292,19 @@ class CourseService
     }
 
     /**
+     * Guru anggota aktif (akun belum dihapus), urut nama, untuk modul hilir (mis. ekspor rekap).
+     *
+     * @return Collection<int, User>
+     */
+    public function guruOf(Course $course): Collection
+    {
+        return User::query()
+            ->whereIn('id', $course->members()->where('peran', MemberRole::Guru->value)->select('user_id'))
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
      * Id siswa anggota aktif (akun belum dihapus) per course, satu query untuk banyak course.
      *
      * @param  list<string>  $courseIds
