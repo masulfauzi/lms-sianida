@@ -116,12 +116,30 @@ timestamps, `deleted_at`. Unik (course, user) untuk data aktif.
 
 ## Tahapan
 
-1. Konversi UUID + soft delete untuk `users`, fondasi bersama (UUID, soft
+Status: tahap 1–5 **selesai** (cabang `feat/lms-core`). Rincian implementasi per modul ada di
+`docs/ARSITEKTUR-MODUL.md`.
+
+1. ✅ Konversi UUID + soft delete untuk `users`, fondasi bersama (UUID, soft
    delete, cascade, unik-aktif, stub `make:module`).
-2. Modul Periode + pemilih periode di dashboard.
-3. Modul Course: anggota, kode gabung, section.
-4. Modul Materi + attachments + tracking materi.
-5. Modul Tugas: pengumpulan, penilaian, tracking.
+2. ✅ Modul Periode + pemilih periode di dashboard.
+3. ✅ Modul Course: anggota, kode gabung, section.
+4. ✅ Modul Materi + attachments + tracking materi.
+5. ✅ Modul Tugas: pengumpulan, penilaian, tracking.
+
+Catatan penyesuaian terhadap rencana:
+
+- `deleted_at` berpresisi mikrodetik (`TIMESTAMP(6)`) agar pemulihan berantai bisa membedakan turunan yang
+  dihapus pada detik yang sama dengan induknya.
+- Tabel `attachments` dan layanan unduhnya ada di core (bukan di modul Materi) karena dipakai materi, tugas, dan
+  jawaban; `attachable_type` berisi alias pendek (`materi`, `tugas`, `jawaban`), bukan nama kelas. Komponen
+  frontend bersama (editor teks berformat, daftar lampiran) juga dipindah ke core pada tahap 5.
+- Tracking tugas memakai lima kelompok: belum mengumpulkan, dikumpulkan, terlambat, dikembalikan, dinilai
+  (dikembalikan dipisah agar terlihat jawaban yang menunggu revisi siswa). Draf siswa (`status` belum) tetap
+  dihitung belum mengumpulkan.
+- `nilai_maks` bilangan bulat 1..1000; `nilai` boleh desimal dua angka (mis. 87,5).
+- Progress per siswa per course ditampilkan di dua tab yang dimiliki modulnya masing-masing: **Progress** (materi
+  selesai, modul Materi) dan **Rekap tugas** (siswa × tugas, jumlah tugas dikumpulkan, rata-rata nilai, modul
+  Tugas), sehingga Materi dan Tugas tetap tidak saling bergantung.
 
 Ditunda: salin course, rekap nilai Excel, impor siswa, pengumuman, pengingat
 tenggat, kuis, rubrik, forum, presensi.

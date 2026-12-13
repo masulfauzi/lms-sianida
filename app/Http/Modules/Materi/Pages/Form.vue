@@ -23,10 +23,10 @@ import { Label } from '@/components/ui/label';
 import { index } from '@/routes/course';
 import { useCourseBreadcrumbs } from '@modules/Course/Components/useCourseBreadcrumbs';
 import type { CourseSummary } from '@modules/Course/types';
-import AttachmentList from '@modules/Materi/Components/AttachmentList.vue';
+import AttachmentList from '@/components/AttachmentList.vue';
 import MaterialIcon from '@modules/Materi/Components/MaterialIcon.vue';
-import RichTextEditor from '@modules/Materi/Components/RichTextEditor.vue';
-import { formatSize, showErrors } from '@modules/Materi/Components/format';
+import RichTextEditor from '@/components/RichTextEditor.vue';
+import { formatSize, showErrors } from '@/lib/format';
 import type {
     AttachmentItem,
     JenisOption,

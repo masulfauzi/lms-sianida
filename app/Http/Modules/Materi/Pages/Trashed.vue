@@ -9,7 +9,7 @@ import { index } from '@/routes/course';
 import CourseNav from '@modules/Course/Components/CourseNav.vue';
 import { useCourseBreadcrumbs } from '@modules/Course/Components/useCourseBreadcrumbs';
 import type { CourseAbilities, CourseSummary } from '@modules/Course/types';
-import { formatDateTime, showErrors } from '@modules/Materi/Components/format';
+import { formatDateTime, showErrors } from '@/lib/format';
 
 const props = defineProps<{
     course: CourseSummary;

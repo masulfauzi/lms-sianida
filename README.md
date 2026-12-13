@@ -1,9 +1,24 @@
 # LMS Skanida
 
-Learning Management System (LMS) SMKN 2 Semarang. Saat ini berisi fondasi
-proyek: starter kit Vue resmi Laravel (login, verifikasi email, 2FA, passkey,
-pengaturan akun), arsitektur modul, peran admin/guru/siswa, dan modul Pengguna
-(manajemen akun oleh admin). Belum ada fitur pembelajaran.
+Learning Management System (LMS) SMKN 2 Semarang, dibangun di atas starter kit
+Vue resmi Laravel (login, verifikasi email, 2FA, passkey, pengaturan akun) dengan
+arsitektur modul dan peran admin/guru/siswa.
+
+## Fitur
+
+| Modul        | Isi                                                                                                                                                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Pengguna** | Admin mengelola akun guru, siswa, dan admin (nonaktif, hapus/pulihkan).                                                                                                                                                                             |
+| **Periode**  | Tahun ajaran dan default; guru/admin bisa berpindah periode per sesi (termasuk periode lama).                                                                                                                                                       |
+| **Course**   | Course per tahun ajaran (draf/terbit/arsip), beberapa guru, anggota siswa, kode gabung (dengan rate limit), section dengan jadwal tampil.                                                                                                           |
+| **Materi**   | Materi teks berformat, berkas, tautan, video YouTube/Vimeo; draf/terbit, urutan, hapus/pulihkan; catatan buka/selesai, tracking per materi, dan progress siswa.                                                                                     |
+| **Tugas**    | Tugas berkas/teks/keduanya/luring dengan waktu buka, tenggat, dan batas terlambat; draf dan pengumpulan siswa, penilaian (desimal) dan umpan balik, pengembalian untuk revisi, tracking per tugas, rekap siswa × tugas, dan pengingat di dashboard. |
+
+Lampiran (materi, tugas, jawaban) disimpan di disk privat dan hanya bisa diunduh
+lewat route yang diotorisasi. Semua tabel domain memakai UUID dan soft delete
+berantai. Rencana dan keputusan desain: [docs/RENCANA-LMS.md](docs/RENCANA-LMS.md).
+Belum tersedia (ditunda): ekspor nilai Excel, salin course, impor siswa,
+pengumuman, kuis, forum, presensi.
 
 Tidak ada pendaftaran mandiri: `/register` dimatikan dan akun hanya dibuat oleh
 admin lewat modul Pengguna. Akun admin pertama dibuat oleh seeder (lihat di
@@ -59,6 +74,25 @@ itu seeder gagal (tidak ada kata sandi bawaan). Bila akun sudah ada, kata
 sandinya tidak diubah. Repositori ini publik: kata sandi hanya boleh ada di
 `.env` (tidak di-commit). Setelah login, segera ganti kata sandi lewat
 pengaturan akun dan kosongkan kembali `SEED_ADMIN_PASSWORD`.
+
+**Akun dan data demo** (hanya bila `APP_ENV=local`): `db:seed` juga membuat
+`guru.demo@mail.com`, `siswa1.demo@mail.com`, `siswa2.demo@mail.com` dengan kata
+sandi yang sama dari `SEED_ADMIN_PASSWORD` (tidak ada kata sandi bawaan; akun yang
+sudah ada tidak diubah), course "Course Demo" (kode gabung `DEMO-01`) berisi dua
+section, materi contoh, satu tugas berkas dengan jawaban teks dari siswa1, dan satu
+tugas luring. Seeder demo idempoten dan tidak berjalan di produksi. Akun demo
+memakai kata sandi admin awal, jadi jangan aktifkan `APP_ENV=local` di server
+yang bisa diakses publik.
+
+**Memperbarui database yang sudah ada** (setelah menarik perubahan):
+
+```bash
+docker compose exec app php artisan migrate
+docker compose exec app php artisan permission:sync-modules
+docker compose exec app npm run build
+# opsional, data demo (APP_ENV=local, SEED_ADMIN_PASSWORD terisi sementara):
+docker compose exec app php artisan db:seed
+```
 
 Buka <http://localhost:8000>. Setelah itu cukup:
 

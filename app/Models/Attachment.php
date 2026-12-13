@@ -69,6 +69,24 @@ class Attachment extends Model
     }
 
     /**
+     * Bentuk data untuk halaman Inertia (materi, tugas, jawaban). Path dan disk tidak pernah dikirim;
+     * berkas hanya diakses lewat route `lampiran.unduh`.
+     *
+     * @return array{id: string, nama_asli: string, mime: string, ukuran: int, inline: bool, url: string}
+     */
+    public function toClient(): array
+    {
+        return [
+            'id' => $this->id,
+            'nama_asli' => $this->nama_asli,
+            'mime' => $this->mime,
+            'ukuran' => $this->ukuran,
+            'inline' => $this->isInline(),
+            'url' => route('lampiran.unduh', $this, false),
+        ];
+    }
+
+    /**
      * Ditampilkan langsung di browser (PDF dan gambar); selain itu selalu diunduh.
      */
     public function isInline(): bool

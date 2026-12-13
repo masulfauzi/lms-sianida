@@ -1,17 +1,10 @@
+import type { AttachmentItem } from '@/types';
+
+export type { AttachmentItem, LampiranConfig } from '@/types';
+
 export type MaterialType = 'teks' | 'file' | 'tautan' | 'video';
 
 export type JenisOption = { value: MaterialType; label: string };
-
-export type AttachmentItem = {
-    id: string;
-    nama_asli: string;
-    mime: string;
-    ukuran: number;
-    /** PDF dan gambar dibuka di browser; lainnya diunduh. */
-    inline: boolean;
-    /** Route unduh terotorisasi (bukan path penyimpanan). */
-    url: string;
-};
 
 export type MaterialDetail = {
     id: string;
@@ -49,12 +42,6 @@ export type MaterialSectionItem = {
 export type MateriCourseProp = {
     kelola: boolean;
     tracking: boolean;
-};
-
-export type LampiranConfig = {
-    ekstensi: string[];
-    maks_kb: number;
-    maks_per_unggah: number;
 };
 
 export type TrackingRow = {

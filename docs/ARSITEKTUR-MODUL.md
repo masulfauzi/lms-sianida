@@ -383,8 +383,10 @@ layanan, dan route unduhnya ada di core:
 Daftar putih: `p br strong b em i u s code pre blockquote h2 h3 h4 ul ol[start] li hr a[href title]`;
 tautan hanya http/https/mailto dan selalu `target="_blank" rel="noopener noreferrer nofollow"`; atribut
 lain dan elemen lain (script, iframe, img, svg, style, form, …) dibuang. Editor frontend: Tiptap
-(`@tiptap/vue-3` + StarterKit) di `Materi/Components/RichTextEditor.vue`, dibatasi ke elemen yang sama.
-Tampilkan hanya HTML yang sudah disanitasi server (`RichTextContent.vue`).
+(`@tiptap/vue-3` + StarterKit) di `resources/js/components/RichTextEditor.vue` (core, dipakai Materi dan Tugas),
+dibatasi ke elemen yang sama. Tampilkan hanya HTML yang sudah disanitasi server (`RichTextContent.vue`). Komponen
+bersama lain di core: `AttachmentList.vue`, `resources/js/lib/format.ts`, tipe `AttachmentItem`/`LampiranConfig`
+(`@/types`), dan `Attachment::toClient()` untuk bentuk data lampiran di halaman.
 
 ## Modul Materi
 
@@ -413,3 +415,62 @@ berkas), `MaterialViewService` (dibuka/selesai), dan `MaterialTrackingService`.
   **Materi terhapus** (hanya bila section-nya masih ada).
 - **Data demo** `MateriDemoSeeder` (hanya `APP_ENV=local`): satu materi teks dan satu materi tautan di
   section pertama course demo; dilewati bila course demo sudah punya materi.
+
+## Modul Tugas
+
+Tabel `assignments` dan `submissions` (lihat `docs/RENCANA-LMS.md`). Tanpa menu sidebar: tugas dikelola dari
+halaman course. Logika di `AssignmentService` (buat, ubah, urutan, terbit, hapus/pulihkan, berkas instruksi),
+`SubmissionService` (satu-satunya penulis `submissions`: jawaban, nilai, pengembalian) dan
+`AssignmentTrackingService` (tracking, rekap, dashboard). Tugas hanya bergantung pada Course dan lampiran core;
+tidak mengimpor kelas Materi (integrasi keduanya diuji di `tests/Feature/Modules`).
+
+- **Permission**: `tugas.lihat` (guru, siswa), `tugas.kelola` (guru: buat/ubah/urutkan/terbit/hapus/berkas),
+  `tugas.nilai` (guru: tracking, lihat jawaban, menilai, mengembalikan, rekap), `tugas.kumpul` (siswa); admin semua.
+- **Tampil** (`AssignmentPolicy`, di atas aturan tampil course): guru course dan admin melihat dan mengelola semua
+  tugas, termasuk di periode lama; siswa anggota hanya tugas `terbit` di section yang tampil dan sudah dibuka,
+  setelah `dibuka_pada`. Selain itu 404 (juga untuk unduh berkas instruksi); terlihat tetapi tidak boleh 403.
+- **Lampiran**: alias morph `tugas` (berkas instruksi guru; unduh = boleh melihat tugas) dan `jawaban` (berkas
+  siswa; unduh hanya siswa pemilik yang masih anggota dan masih boleh melihat tugasnya, guru course, admin;
+  selain itu 404). Berkas jawaban dibatasi `jenis_file` tugas (irisan dengan `lampiran.ekstensi` global; kosong =
+  semua ekstensi global) dan `maks_file` (kosong = `lampiran.maks_per_unggah`).
+- **Isian tugas**: `cara_kumpul` file/teks/keduanya/luring; urutan waktu yang diisi wajib
+  `dibuka_pada < tenggat < batas_terlambat`; `boleh_terlambat` butuh tenggat (batas terlambat opsional = tanpa batas);
+  isian yang tidak relevan dikosongkan server (mis. luring tanpa jenis/maks berkas dan tanpa terlambat).
+  `nilai_maks` bilangan bulat 1..1000 (bawaan 100) dan tidak bisa diturunkan di bawah nilai yang sudah diberikan;
+  **nilai siswa boleh desimal** (maks. dua angka di belakang koma, `decimal(6,2)`) karena guru sering memberi
+  nilai seperti 87,5. Instruksi disanitasi (`RichTextSanitizer`). Tugas baru berstatus draf kecuali dicentang terbit.
+- **Status jawaban** (`Enums\SubmissionStatus`, dijaga `SubmissionService`):
+
+    | Dari                  | Ke           | Oleh       | Syarat                                                      |
+    | --------------------- | ------------ | ---------- | ----------------------------------------------------------- |
+    | (tanpa baris) / belum | belum        | siswa      | simpan draf; jendela pengumpulan terbuka                    |
+    | (tanpa baris) / belum | dikumpulkan  | siswa      | kumpulkan; jendela terbuka; isi sesuai `cara_kumpul`        |
+    | dikumpulkan           | dikumpulkan  | siswa      | kumpul ulang (memperbarui jawaban); jendela terbuka         |
+    | dikembalikan          | dikembalikan | siswa      | simpan draf revisi; **tanpa batas waktu**                   |
+    | dikembalikan          | dikumpulkan  | siswa      | kumpul ulang revisi; **tanpa batas waktu**                  |
+    | apa pun / tanpa baris | dinilai      | guru/admin | nilai 0..`nilai_maks` (juga tanpa jawaban dan tugas luring) |
+    | dikumpulkan / dinilai | dikembalikan | guru/admin | tugas daring; komentar wajib; nilai dikosongkan             |
+
+    Jendela pengumpulan = tugas daring, sudah dibuka, dan belum melewati `tenggat` (atau `batas_terlambat` bila boleh
+    terlambat; tanpa batas bila tanpa tenggat atau boleh terlambat tanpa batas). Jawaban `dinilai` tidak bisa diubah
+    siswa. Draf (`belum`) dibuat saat siswa pertama kali menyimpan teks/berkas tanpa mengumpulkan dan tidak dihitung
+    sebagai mengumpulkan. `terlambat` dihitung server dari waktu kumpul vs `tenggat` (batas tepat waktu inklusif);
+    kumpul ulang revisi mempertahankan status terlambat pengumpulan sebelumnya; mengubah tenggat menghitung ulang
+    `terlambat` semua jawaban dari `dikumpulkan_pada`. Pengembalian mencatat `dinilai_oleh`/`dinilai_pada`.
+
+- **Siswa** melihat nilai hanya setelah dinilai dan umpan balik setelah dinilai/dikembalikan; tidak pernah data
+  siswa lain. Tugas luring: siswa hanya melihat status dan nilai.
+- **Tracking per tugas** (`tugas.tracking`): semua siswa anggota aktif dengan status belum mengumpulkan /
+  dikumpulkan / terlambat / dikembalikan / dinilai, jumlah per status, filter, dan nilai cepat. **Rekap tugas**
+  (tab course `tugas.rekap`, hanya baca): siswa × tugas (nilai bila dinilai, selain itu status) plus progress tugas
+  per siswa (tugas terbit yang sudah dikumpulkan dan rata-rata nilai dalam persen). Ekspor Excel ditunda.
+  Jumlah query tetap (tanpa N+1). Progress materi tetap di tab **Progress** milik Materi (tidak diubah).
+- **Slot**: `SectionItem` (tugas tampil bersama materi, satu ruang `urutan`), `SectionActions` (tambah tugas),
+  `CourseNav` (tab Rekap tugas dan Tugas terhapus), `Dashboard` (siswa: tenggat terdekat dan jawaban dikembalikan;
+  guru/admin: jawaban menunggu dinilai). Prop bersama `tugasCourse` dan `tugasDashboard` (hanya di dashboard).
+- **Hapus berantai**: section → tugas → lampiran tugas dan jawaban → lampiran jawaban; tugas terhapus dipulihkan dari
+  tab **Tugas terhapus** (hanya bila section-nya masih ada). Satu jawaban aktif per (tugas, siswa) (`uniqueActive`);
+  baris terhapus dipulihkan, bukan diduplikasi.
+- **Data demo** `TugasDemoSeeder` (hanya `APP_ENV=local`): di section terakhir course demo, satu tugas berkas
+  (cara kumpul `keduanya`, PDF/DOC/DOCX, boleh terlambat) dengan jawaban teks dari `siswa1.demo@mail.com`, dan satu
+  tugas luring; tanpa berkas biner; dilewati bila course demo sudah punya tugas.

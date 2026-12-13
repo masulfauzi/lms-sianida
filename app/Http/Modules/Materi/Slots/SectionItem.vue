@@ -14,7 +14,7 @@ import MaterialController from '@/actions/App/Http/Modules/Materi/Controllers/Ma
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import MaterialIcon from '@modules/Materi/Components/MaterialIcon.vue';
-import { showErrors } from '@modules/Materi/Components/format';
+import { showErrors } from '@/lib/format';
 import type { MaterialSectionItem } from '@modules/Materi/types';
 
 /**

@@ -67,6 +67,37 @@ class CourseService
     }
 
     /**
+     * Course terlihat yang dikelola pengguna: admin (course.semua) semua course di periode aktif
+     * sesinya, selain itu course tempat ia anggota guru. Untuk modul hilir (mis. dashboard tugas).
+     *
+     * @return Builder<Course>
+     */
+    public function managedQuery(User $user): Builder
+    {
+        $query = $this->visibleQuery($user);
+
+        if ($user->can('course.semua')) {
+            return $query;
+        }
+
+        return $query->whereHas('members', fn (Builder $m) => $m
+            ->where('user_id', $user->id)
+            ->where('peran', MemberRole::Guru->value));
+    }
+
+    /**
+     * Course terlihat tempat pengguna menjadi anggota siswa (bukan semua course admin).
+     *
+     * @return Builder<Course>
+     */
+    public function siswaCoursesQuery(User $user): Builder
+    {
+        return $this->visibleQuery($user)->whereHas('members', fn (Builder $m) => $m
+            ->where('user_id', $user->id)
+            ->where('peran', MemberRole::Siswa->value));
+    }
+
+    /**
      * Padanan visibleQuery() untuk satu course (dipakai policy; akses lewat URL langsung).
      */
     public function isVisibleTo(User $user, Course $course): bool
@@ -258,6 +289,32 @@ class CourseService
             ->whereIn('id', $course->members()->where('peran', MemberRole::Siswa->value)->select('user_id'))
             ->orderBy('name')
             ->get();
+    }
+
+    /**
+     * Id siswa anggota aktif (akun belum dihapus) per course, satu query untuk banyak course.
+     *
+     * @param  list<string>  $courseIds
+     * @return array<string, list<string>> course_id => list user_id
+     */
+    public function siswaIdsByCourse(array $courseIds): array
+    {
+        if ($courseIds === []) {
+            return [];
+        }
+
+        $result = array_fill_keys($courseIds, []);
+
+        CourseMember::query()
+            ->whereIn('course_id', $courseIds)
+            ->where('peran', MemberRole::Siswa->value)
+            ->whereHas('user')
+            ->get(['course_id', 'user_id'])
+            ->each(function (CourseMember $member) use (&$result) {
+                $result[$member->course_id][] = $member->user_id;
+            });
+
+        return $result;
     }
 
     /**

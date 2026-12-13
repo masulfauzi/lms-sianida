@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { index } from '@/routes/course';
 import { useCourseBreadcrumbs } from '@modules/Course/Components/useCourseBreadcrumbs';
 import type { CourseSummary } from '@modules/Course/types';
-import { formatDateTime } from '@modules/Materi/Components/format';
+import { formatDateTime } from '@/lib/format';
 import type { TrackingRow } from '@modules/Materi/types';
 
 const props = defineProps<{

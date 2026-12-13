@@ -1,0 +1,28 @@
+{
+    "name": "Tugas",
+    "label": "Tugas",
+    "description": "Tugas di dalam section course: pengumpulan jawaban siswa, penilaian, dan tracking pengumpulan.",
+    "icon": "clipboard-list",
+    "order": 870,
+    "menu": [],
+    "permissions": {
+        "tugas.lihat": {
+            "label": "Lihat tugas course yang diikuti/diajar",
+            "roles": ["guru", "siswa"]
+        },
+        "tugas.kelola": {
+            "label": "Kelola tugas course yang diajar (buat, ubah, urutkan, terbitkan, hapus, berkas)",
+            "roles": ["guru"]
+        },
+        "tugas.nilai": {
+            "label": "Lihat pengumpulan, menilai, dan mengembalikan jawaban siswa di course yang diajar",
+            "roles": ["guru"]
+        },
+        "tugas.kumpul": {
+            "label": "Mengumpulkan jawaban tugas di course yang diikuti",
+            "roles": ["siswa"]
+        }
+    },
+    "providers": ["App\\Http\\Modules\\Tugas\\TugasServiceProvider"],
+    "seeders": ["App\\Http\\Modules\\Tugas\\Database\\Seeders\\TugasDemoSeeder"]
+}

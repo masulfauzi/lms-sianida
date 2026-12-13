@@ -16,9 +16,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { index } from '@/routes/course';
 import { useCourseBreadcrumbs } from '@modules/Course/Components/useCourseBreadcrumbs';
 import type { CourseSummary } from '@modules/Course/types';
-import AttachmentList from '@modules/Materi/Components/AttachmentList.vue';
-import RichTextContent from '@modules/Materi/Components/RichTextContent.vue';
-import { formatDateTime, showErrors } from '@modules/Materi/Components/format';
+import AttachmentList from '@/components/AttachmentList.vue';
+import RichTextContent from '@/components/RichTextContent.vue';
+import { formatDateTime, showErrors } from '@/lib/format';
 import type { MaterialDetail } from '@modules/Materi/types';
 
 const props = defineProps<{

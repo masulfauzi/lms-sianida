@@ -42,13 +42,6 @@ final class MaterialPresenter
      */
     public static function attachment(Attachment $attachment): array
     {
-        return [
-            'id' => $attachment->id,
-            'nama_asli' => $attachment->nama_asli,
-            'mime' => $attachment->mime,
-            'ukuran' => $attachment->ukuran,
-            'inline' => $attachment->isInline(),
-            'url' => route('lampiran.unduh', $attachment, false),
-        ];
+        return $attachment->toClient();
     }
 }

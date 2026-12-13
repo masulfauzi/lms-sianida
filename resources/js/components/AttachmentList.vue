@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Download, ExternalLink, Paperclip, X } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
-import { formatSize } from '@modules/Materi/Components/format';
-import type { AttachmentItem } from '@modules/Materi/types';
+import { formatSize } from '@/lib/format';
+import type { AttachmentItem } from '@/types';
 
 defineProps<{
     items: AttachmentItem[];
