@@ -17,6 +17,9 @@ RUN apt-get update \
     && groupadd -g 1000 app \
     && useradd -u 1000 -g 1000 -m app
 
+# Batas unggah lampiran (20 MB per berkas, lihat config/lampiran.php).
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/zz-uploads.ini
+
 USER app
 WORKDIR /app
 

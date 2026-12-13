@@ -60,6 +60,9 @@ memindai setiap folder yang memiliki `module.json`:
 `<ModuleSlot name="Header" />` (header aplikasi) dan `<ModuleSlot name="Dashboard" />` (atas
 dashboard); setiap modul yang punya `Slots/Header.vue` atau `Slots/Dashboard.vue` ikut dirender.
 Komponen slot memutuskan sendiri kapan tampil (mis. dari prop bersama milik modulnya).
+Atribut lain di `<ModuleSlot>` diteruskan sebagai prop ke komponen slot, dan `module="Materi"`
+membatasi ke slot satu modul. Halaman modul hulu boleh memakai titik sisip yang sama untuk modul
+hilir, mis. halaman course merender `SectionItem`, `SectionActions`, dan `CourseNav` (lihat Modul Materi).
 
 Menghapus folder modul berarti route, menu, halaman, dan migration-nya ikut
 hilang (tabel di database tetap ada; buat migration penghapusan bila perlu).
@@ -291,7 +294,7 @@ Tabel `tahun_ajaran` (lihat `docs/RENCANA-LMS.md`). Admin mengelolanya di menu *
 Tabel `courses`, `course_members`, `course_sections` (lihat `docs/RENCANA-LMS.md`). Menu **Course**
 (grup Akademik). Logika di `CourseService` (tampil, buat, kode gabung), `CourseMemberService`
 (anggota, gabung dengan kode), dan `CourseSectionService` (section, urutan). Modul hilir (Materi,
-Tugas) memakai `CourseService::isVisibleTo()`, `canManage()`, dan `siswaOf()`.
+Tugas) memakai `CourseService::isVisibleTo()`, `canManage()`, `isSiswaMember()`, dan `siswaOf()`.
 
 - **Permission** (module.json): `course.lihat` (guru, siswa), `course.tambah`, `course.ubah`,
   `course.anggota`, `course.section` (guru), `course.gabung` (siswa); khusus admin: `course.semua`
@@ -328,3 +331,85 @@ Tugas) memakai `CourseService::isVisibleTo()`, `canManage()`, dan `siswaOf()`.
   `siswa2.demo@mail.com` (kata sandi akun yang sudah ada tidak diubah, akun terhapus tidak dibuat ulang)
   dan course "Course Demo" (kode `DEMO-01`, terbit) di periode default dengan dua section dan kedua
   siswa sebagai anggota. Idempoten; course demo yang pernah ada (termasuk terhapus) tidak dibuat ulang.
+
+### Titik sambung Course untuk modul hilir
+
+Course tidak mengimpor kelas Materi/Tugas; modul hilir mendaftar dari service provider-nya:
+
+- **Hapus berantai section**: `CourseSectionService::registerChildren('materials', fn (CourseSection $s) => $s->hasMany(Material::class, 'section_id'))`
+  (pola sama dengan `TahunAjaranService::registerChildren()`).
+- **Isi section, satu ruang `urutan`**: modul mengimplementasikan
+  `App\Http\Modules\Course\Contracts\SectionItemSource` (`itemsFor()` satu query untuk semua section,
+  `positions()`, `reposition()`) lalu `SectionItemService::register('Materi', MaterialSectionItems::class)`.
+  Halaman course menggabungkan item semua modul per section, mengurutkannya (`urutan`, modul, id), dan
+  merender setiap item lewat `Slots/SectionItem.vue` milik modul `item.modul` (prop `item`, `first`,
+  `last`). Item baru dibuat lewat `SectionItemService::append($section, fn (int $urutan) => ...)` dan
+  dipindah lewat `move($section, 'Materi', $id, 'naik'|'turun')`; keduanya di transaksi yang mengunci
+  baris section, menormalkan urutan lintas modul menjadi 1..n. Tugas (tahap 5) cukup mendaftarkan
+  sumbernya sendiri.
+- **Slot halaman course**: `SectionActions` (tombol di bawah tiap section, prop `courseId`,
+  `sectionId`) dan `CourseNav` (tab tambahan, prop `courseId`, `active`).
+
+## Lampiran (core)
+
+Tabel `attachments` (polimorfik UUID) dipakai materi, tugas, dan jawaban siswa, sehingga model,
+layanan, dan route unduhnya ada di core:
+
+- `App\Models\Attachment` + trait `App\Models\Concerns\HasAttachments` (relasi `attachments()`;
+  tambahkan `'attachments'` ke `cascadeSoftDeletes()` pemilik).
+- **Morph map** alias pendek, tidak ada nama kelas di database:
+  `AttachmentService::registerAttachable('materi', Material::class)` dari provider modul. Menyimpan
+  lampiran untuk model yang belum terdaftar ditolak (`LogicException`). Morph map tidak di-_enforce_
+  karena pivot Spatie (`model_has_roles`) sudah menyimpan nama kelas `App\Models\User`.
+- **Penyimpanan**: disk `lampiran` (`storage/app/private/lampiran`, `serve` mati), path
+  `Y/m/{40 karakter acak}` tanpa ekstensi; nama asli (dibersihkan dari `/`, `\`, karakter kontrol) di
+  `nama_asli`; `mime` hasil deteksi isi (finfo). Path dan disk tidak pernah dikirim ke browser.
+- **Validasi** `App\Rules\AllowedAttachment` (lewat `AttachmentService::fileRules()`): ekstensi di
+  `config/lampiran.php` `ekstensi` (env `LAMPIRAN_EKSTENSI`, bawaan pdf, ppt(x), doc(x), xls(x), odt, odp,
+  ods, txt, jpg, jpeg, png, gif, webp, zip, mp4), ukuran `maks_kb` (env `LAMPIRAN_MAKS_KB`, bawaan
+  20 MB), dan MIME hasil deteksi harus cocok dengan daftar `mime` untuk ekstensi itu (Content-Type
+  dari browser diabaikan). Maks. `maks_per_unggah` berkas per unggahan (bawaan 10). Batas PHP di
+  `docker/php/uploads.ini` (image dev).
+- **Unduh** `GET /lampiran/{attachment}` (`lampiran.unduh`): `AttachmentPolicy` meneruskan ke ability
+  `downloadAttachments` pada policy pemilik (mis. `MaterialPolicy`: sama dengan melihat materi); pemilik
+  terhapus atau tidak boleh dilihat = 404. Header: `Content-Disposition` dengan nama asli (RFC 6266,
+  `filename*` UTF-8 + cadangan ASCII), `inline` hanya untuk PDF dan gambar (selain itu `attachment` dengan
+  `Content-Type: application/octet-stream`), `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`.
+- **Hapus**: soft delete, berkas tetap di disk; `forceDelete()` menghapus berkasnya. Belum ada prune.
+
+## Teks berformat
+
+`App\Services\RichTextSanitizer` (symfony/html-sanitizer) menyanitasi HTML di server sebelum disimpan.
+Daftar putih: `p br strong b em i u s code pre blockquote h2 h3 h4 ul ol[start] li hr a[href title]`;
+tautan hanya http/https/mailto dan selalu `target="_blank" rel="noopener noreferrer nofollow"`; atribut
+lain dan elemen lain (script, iframe, img, svg, style, form, …) dibuang. Editor frontend: Tiptap
+(`@tiptap/vue-3` + StarterKit) di `Materi/Components/RichTextEditor.vue`, dibatasi ke elemen yang sama.
+Tampilkan hanya HTML yang sudah disanitasi server (`RichTextContent.vue`).
+
+## Modul Materi
+
+Tabel `materials` dan `material_views` (lihat `docs/RENCANA-LMS.md`). Tanpa menu sidebar: materi
+dikelola dari halaman course. Logika di `MaterialService` (buat, ubah, urutan, terbit, hapus/pulihkan,
+berkas), `MaterialViewService` (dibuka/selesai), dan `MaterialTrackingService`.
+
+- **Permission**: `materi.lihat` (guru, siswa), `materi.kelola` (guru), `materi.tracking` (guru); admin
+  semua.
+- **Tampil** (`MaterialPolicy`, di atas aturan tampil course): guru course dan admin melihat dan
+  mengelola semua materi, termasuk di periode lama; siswa anggota hanya materi `terbit` di section yang
+  tampil dan sudah dibuka. Selain itu 404 (juga untuk unduh lampirannya); terlihat tetapi tidak boleh
+  dikelola 403.
+- **Jenis**: `teks` (isi wajib, disanitasi), `file` (minimal satu lampiran; lampiran terakhir tidak bisa
+  dilepas), `tautan` (http/https), `video` (YouTube/Vimeo saja; ditampilkan lewat
+  `youtube-nocookie.com/embed` atau `player.vimeo.com/video/{id}?dnt=1`, `Support\VideoEmbed`). `isi`
+  opsional untuk jenis selain teks (keterangan). Jenis tidak bisa diubah setelah dibuat. Materi baru
+  berstatus draf kecuali dicentang terbit.
+- **Dibuka/selesai**: siswa anggota yang membuka halaman materi mencatat `pertama_dibuka` (sekali) dan
+  `terakhir_dibuka`; guru/admin tidak dicatat. "Tandai selesai" mengisi/mengosongkan `selesai_pada`.
+  Satu baris aktif per (materi, siswa) (`uniqueActive`); baris terhapus dipulihkan, bukan diduplikasi.
+- **Tracking**: per materi, semua siswa anggota aktif dengan status belum/dibuka/selesai dan jumlahnya;
+  progress per siswa per course = materi selesai / materi terbit di section yang terlihat siswa. Jumlah
+  query tetap (tanpa N+1).
+- **Hapus berantai**: section → materi → lampiran dan catatan baca; materi terhapus dipulihkan dari tab
+  **Materi terhapus** (hanya bila section-nya masih ada).
+- **Data demo** `MateriDemoSeeder` (hanya `APP_ENV=local`): satu materi teks dan satu materi tautan di
+  section pertama course demo; dilewati bila course demo sudah punya materi.

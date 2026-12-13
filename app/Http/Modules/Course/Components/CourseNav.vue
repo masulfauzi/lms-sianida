@@ -2,13 +2,15 @@
 import { Link } from '@inertiajs/vue3';
 import CourseController from '@/actions/App/Http/Modules/Course/Controllers/CourseController';
 import CourseMemberController from '@/actions/App/Http/Modules/Course/Controllers/CourseMemberController';
+import ModuleSlot from '@/components/ModuleSlot.vue';
 import { Button } from '@/components/ui/button';
 import type { CourseAbilities } from '@modules/Course/types';
 
 defineProps<{
     courseId: string;
     can: CourseAbilities;
-    active: 'detail' | 'anggota' | 'pengaturan';
+    /** 'detail' | 'anggota' | 'pengaturan', atau nama tab dari slot CourseNav modul lain. */
+    active: string;
 }>();
 </script>
 
@@ -41,5 +43,7 @@ defineProps<{
         >
             <Link :href="CourseController.edit(courseId)">Pengaturan</Link>
         </Button>
+        <!-- Tab tambahan dari modul hilir (mis. Progress dari modul Materi). -->
+        <ModuleSlot name="CourseNav" :course-id="courseId" :active="active" />
     </nav>
 </template>

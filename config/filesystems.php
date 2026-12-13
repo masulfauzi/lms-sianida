@@ -38,6 +38,16 @@ return [
             'report' => false,
         ],
 
+        // Lampiran materi/tugas (config/lampiran.php): privat, tidak pernah dilayani langsung;
+        // hanya lewat route unduh yang diotorisasi.
+        'lampiran' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/lampiran'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

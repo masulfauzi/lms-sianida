@@ -12,6 +12,7 @@ use App\Http\Modules\Course\Requests\CourseRequest;
 use App\Http\Modules\Course\Requests\ToggleRequest;
 use App\Http\Modules\Course\Services\CourseSectionService;
 use App\Http\Modules\Course\Services\CourseService;
+use App\Http\Modules\Course\Services\SectionItemService;
 use App\Http\Modules\Course\Support\CoursePresenter;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,11 @@ use Inertia\Response;
 
 class CourseController extends Controller
 {
-    public function __construct(protected CourseService $courses, protected CourseSectionService $sections) {}
+    public function __construct(
+        protected CourseService $courses,
+        protected CourseSectionService $sections,
+        protected SectionItemService $sectionItems,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -96,6 +101,9 @@ class CourseController extends Controller
         /** @var User $actor */
         $actor = $request->user();
         $canManageSections = $actor->can('manageSections', $course);
+        $sections = $this->sections->forCourse($course, $canManageSections);
+        // Isi section (materi, tugas) dari modul hilir, diurutkan bersama lewat `urutan`.
+        $items = $this->sectionItems->forSections($course, $sections, $actor);
 
         return Inertia::render('Course::Show', [
             'course' => [
@@ -103,7 +111,7 @@ class CourseController extends Controller
                 'guru' => array_values($course->guruMembers()->whereHas('user')->with('user:id,name')->get()
                     ->map(fn (CourseMember $m) => (string) $m->user?->name)->all()),
             ],
-            'sections' => $this->sections->forCourse($course, $canManageSections)
+            'sections' => $sections
                 ->map(fn (CourseSection $section) => [
                     'id' => $section->id,
                     'judul' => $section->judul,
@@ -112,6 +120,7 @@ class CourseController extends Controller
                     'tampil' => $section->tampil,
                     'tampil_mulai' => $section->tampil_mulai?->toIso8601String(),
                     'terlihat_siswa' => $section->isVisibleToSiswa(),
+                    'items' => $items[$section->id] ?? [],
                 ])->values(),
             'can' => $this->courseAbilities($actor, $course),
         ]);

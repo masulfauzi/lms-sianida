@@ -14,6 +14,7 @@ import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import CourseSectionController from '@/actions/App/Http/Modules/Course/Controllers/CourseSectionController';
 import Heading from '@/components/Heading.vue';
+import ModuleSlot from '@/components/ModuleSlot.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -238,12 +239,31 @@ function confirmDelete(): void {
                         {{ section.deskripsi }}
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <!-- Tahap 4–5: materi dan tugas section ini tampil di sini. -->
+                <CardContent class="flex flex-col gap-2">
+                    <!-- Isi section dari modul hilir (Materi, Tugas), diurutkan bersama lewat urutan. -->
+                    <ModuleSlot
+                        v-for="(item, j) in section.items"
+                        :key="`${item.modul}:${item.id}`"
+                        name="SectionItem"
+                        :module="item.modul"
+                        :item="item"
+                        :course-id="course.id"
+                        :section-id="section.id"
+                        :first="j === 0"
+                        :last="j === section.items.length - 1"
+                    />
                     <div
+                        v-if="section.items.length === 0"
                         class="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground"
                     >
                         Belum ada materi atau tugas.
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <ModuleSlot
+                            name="SectionActions"
+                            :course-id="course.id"
+                            :section-id="section.id"
+                        />
                     </div>
                 </CardContent>
             </Card>

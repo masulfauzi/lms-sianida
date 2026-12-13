@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Http\Modules\Materi;
+
+use App\Http\Modules\Course\Models\Course;
+use App\Http\Modules\Course\Models\CourseSection;
+use App\Http\Modules\Course\Services\CourseSectionService;
+use App\Http\Modules\Course\Services\SectionItemService;
+use App\Http\Modules\Materi\Models\Material;
+use App\Http\Modules\Materi\Support\MaterialSectionItems;
+use App\Models\User;
+use App\Services\AttachmentService;
+use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
+
+/**
+ * Didaftarkan lewat "providers" di module.json. Semua kaitan ke Course dibuat dari sini
+ * (Materi -> Course), sehingga Course tidak mengimpor kelas Materi.
+ */
+class MateriServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        // Lampiran materi: alias morph pendek "materi" (bukan nama kelas) di attachments.attachable_type.
+        AttachmentService::registerAttachable(Material::MORPH_ALIAS, Material::class);
+
+        // Materi ikut soft delete/pulih berantai bersama section-nya (lalu lampiran dan catatan baca).
+        CourseSectionService::registerChildren(
+            'materials',
+            fn (CourseSection $section) => $section->hasMany(Material::class, 'section_id'),
+        );
+
+        // Materi tampil di halaman course, diurutkan bersama tugas lewat `urutan`.
+        SectionItemService::register('Materi', MaterialSectionItems::class);
+
+        // Kemampuan materi untuk slot di halaman course (tombol tambah materi, tab Progress).
+        Inertia::share('materiCourse', function () {
+            $user = request()->user();
+            $course = request()->route('course');
+
+            if (! $user instanceof User || ! $course instanceof Course) {
+                return null;
+            }
+
+            return [
+                'kelola' => $user->can('viewTrashed', [Material::class, $course]),
+                'tracking' => $user->can('viewProgress', [Material::class, $course]),
+            ];
+        });
+    }
+}

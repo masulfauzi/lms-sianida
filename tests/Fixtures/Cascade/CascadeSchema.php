@@ -10,6 +10,25 @@ use Illuminate\Support\Facades\Schema;
  */
 class CascadeSchema
 {
+    /**
+     * Buat tabel bila belum ada. Harus dipanggil di luar transaksi test (lihat
+     * CascadeSoftDeletesTest::beginDatabaseTransaction()), karena DDL di MySQL melakukan commit implisit.
+     */
+    public static function ensure(): void
+    {
+        if (! Schema::hasTable('cascade_notes')) {
+            static::drop();
+            static::create();
+        }
+    }
+
+    public static function drop(): void
+    {
+        foreach (['cascade_notes', 'cascade_grandchildren', 'cascade_children', 'cascade_parents'] as $table) {
+            Schema::dropIfExists($table);
+        }
+    }
+
     public static function create(): void
     {
         Schema::create('cascade_parents', function (Blueprint $table) {

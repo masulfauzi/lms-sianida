@@ -4,7 +4,10 @@ namespace App\Http\Modules\Course\Services;
 
 use App\Http\Modules\Course\Models\Course;
 use App\Http\Modules\Course\Models\CourseSection;
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -12,6 +15,21 @@ use Illuminate\Support\Facades\DB;
  */
 class CourseSectionService
 {
+    /**
+     * Titik daftar untuk modul hilir yang punya data per section (mis. Materi, Tugas): relasi
+     * `$relation` ditambahkan ke CourseSection dan ikut soft delete/pulih berantai. Course tidak
+     * mengimpor kelas modul hilir. Dipanggil dari service provider modul hilir.
+     *
+     * @template TRelated of Model
+     *
+     * @param  Closure(CourseSection): HasMany<TRelated, CourseSection>  $resolver
+     */
+    public static function registerChildren(string $relation, Closure $resolver): void
+    {
+        CourseSection::resolveRelationUsing($relation, $resolver);
+        CourseSection::cascadeSoftDeletesTo($relation);
+    }
+
     /**
      * Section untuk halaman course. Pengelola (guru/admin) melihat semua; selain itu hanya yang
      * tampil dan sudah dibuka (tampil_mulai kosong atau sudah lewat).

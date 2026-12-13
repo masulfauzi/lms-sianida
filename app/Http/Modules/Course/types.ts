@@ -43,6 +43,20 @@ export type SectionRow = {
     /** ISO 8601 atau null (langsung terbuka). */
     tampil_mulai: string | null;
     terlihat_siswa: boolean;
+    /** Isi section dari modul hilir, sudah diurutkan bersama (urutan). */
+    items: SectionItem[];
+};
+
+/**
+ * Item section dari modul hilir (SectionItemSource di server). `modul` menentukan slot
+ * `app/Http/Modules/{modul}/Slots/SectionItem.vue` yang merendernya; kunci lain milik modul itu.
+ */
+export type SectionItem = {
+    modul: string;
+    id: string;
+    section_id: string;
+    urutan: number;
+    [key: string]: unknown;
 };
 
 export type MemberRow = {

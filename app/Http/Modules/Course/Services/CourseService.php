@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Logika bisnis course dan aturan "tampil" (docs/RENCANA-LMS.md, bagian Course).
- * API publik untuk modul lain (Materi, Tugas): isVisibleTo(), canManage(), siswaOf().
+ * API publik untuk modul lain (Materi, Tugas): isVisibleTo(), canManage(), isSiswaMember(), siswaOf().
  *
  * Tampil, selalu dibatasi periode aktif sesi (PeriodeAktif):
  * - admin (permission course.semua): semua course pada periode aktif sesinya;
@@ -84,6 +84,14 @@ class CourseService
             MemberRole::Siswa => $this->periode->isDefault() && $course->isPublished(),
             null => false,
         };
+    }
+
+    /**
+     * Anggota siswa aktif di course (untuk modul hilir, mis. catatan baca materi dan pengumpulan tugas).
+     */
+    public function isSiswaMember(User $user, Course $course): bool
+    {
+        return $course->memberRoleOf($user) === MemberRole::Siswa;
     }
 
     /**

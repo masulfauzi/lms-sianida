@@ -1,0 +1,26 @@
+{
+    "name": "Materi",
+    "label": "Materi",
+    "description": "Materi di dalam section course (teks, berkas, tautan, video), lampiran, dan tracking materi.",
+    "icon": "file-text",
+    "order": 860,
+    "menu": [],
+    "permissions": {
+        "materi.lihat": {
+            "label": "Lihat materi course yang diikuti/diajar",
+            "roles": ["guru", "siswa"]
+        },
+        "materi.kelola": {
+            "label": "Kelola materi course yang diajar (buat, ubah, urutkan, terbitkan, hapus, berkas)",
+            "roles": ["guru"]
+        },
+        "materi.tracking": {
+            "label": "Lihat tracking materi dan progress siswa course yang diajar",
+            "roles": ["guru"]
+        }
+    },
+    "providers": ["App\\Http\\Modules\\Materi\\MateriServiceProvider"],
+    "seeders": [
+        "App\\Http\\Modules\\Materi\\Database\\Seeders\\MateriDemoSeeder"
+    ]
+}

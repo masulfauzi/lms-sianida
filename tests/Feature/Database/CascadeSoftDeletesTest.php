@@ -18,14 +18,27 @@ use Tests\TestCase;
 
 class CascadeSoftDeletesTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase {
+        beginDatabaseTransaction as beginRefreshDatabaseTransaction;
+    }
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        CascadeSchema::create();
         CascadeChild::$refuseDelete = false;
+    }
+
+    /**
+     * Tabel contoh dibuat sebelum transaksi test dimulai: di MySQL, DDL (CREATE TABLE) melakukan
+     * commit implisit sehingga membuatnya di dalam transaksi akan mengakhiri transaksi test dan
+     * merusak savepoint (mis. transaksi bersarang milik cascade). Data tetap di-rollback per test.
+     */
+    public function beginDatabaseTransaction(): void
+    {
+        CascadeSchema::ensure();
+
+        $this->beginRefreshDatabaseTransaction();
     }
 
     protected function tearDown(): void
