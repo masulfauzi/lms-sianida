@@ -4,10 +4,12 @@ namespace App\Http\Modules\Materi;
 
 use App\Http\Modules\Course\Models\Course;
 use App\Http\Modules\Course\Models\CourseSection;
+use App\Http\Modules\Course\Services\CourseCopyService;
 use App\Http\Modules\Course\Services\CourseSectionService;
 use App\Http\Modules\Course\Services\SectionItemService;
 use App\Http\Modules\Materi\Models\Material;
 use App\Http\Modules\Materi\Notifications\MateriBaruNotification;
+use App\Http\Modules\Materi\Support\MaterialCourseCopy;
 use App\Http\Modules\Materi\Support\MaterialSectionItems;
 use App\Models\User;
 use App\Services\AttachmentService;
@@ -35,6 +37,9 @@ class MateriServiceProvider extends ServiceProvider
 
         // Materi tampil di halaman course, diurutkan bersama tugas lewat `urutan`.
         SectionItemService::register('Materi', MaterialSectionItems::class);
+
+        // Isi materi ikut "Salin course" (Course tidak mengimpor kelas Materi).
+        CourseCopyService::register('Materi', MaterialCourseCopy::class);
 
         // Jenis notifikasi milik Materi.
         NotificationService::registerType(MateriBaruNotification::type(), 'Materi baru', 'Saat materi baru terbit di course yang Anda ikuti.', ['siswa']);

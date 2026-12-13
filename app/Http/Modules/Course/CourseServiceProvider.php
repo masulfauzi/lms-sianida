@@ -3,11 +3,13 @@
 namespace App\Http\Modules\Course;
 
 use App\Http\Modules\Course\Models\Course;
+use App\Http\Modules\Course\Notifications\SalinanCourseNotification;
 use App\Http\Modules\Course\Services\CourseService;
 use App\Http\Modules\Course\Support\CoursePresenter;
 use App\Http\Modules\Periode\Models\TahunAjaran;
 use App\Http\Modules\Periode\Services\TahunAjaranService;
 use App\Models\User;
+use App\Services\NotificationService;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
 
@@ -24,6 +26,9 @@ class CourseServiceProvider extends ServiceProvider
             'courses',
             fn (TahunAjaran $tahunAjaran) => $tahunAjaran->hasMany(Course::class, 'tahun_ajaran_id'),
         );
+
+        // Jenis notifikasi milik Course: hasil "Salin course" untuk penggunanya.
+        NotificationService::registerType(SalinanCourseNotification::type(), 'Salinan course', 'Saat salinan course yang Anda minta selesai atau gagal.', ['guru']);
 
         // Slot dashboard "Course saya": hanya dihitung di halaman dashboard.
         Inertia::share('courseSaya', function () {

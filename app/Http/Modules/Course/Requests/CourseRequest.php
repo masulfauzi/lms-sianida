@@ -2,11 +2,9 @@
 
 namespace App\Http\Modules\Course\Requests;
 
-use App\Enums\Role;
 use App\Http\Modules\Course\Enums\CourseStatus;
 use App\Http\Modules\Course\Models\Course;
-use App\Models\User;
-use Closure;
+use App\Http\Modules\Course\Rules\ActiveGuru;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -45,13 +43,7 @@ class CourseRequest extends FormRequest
         // Hanya saat membuat course oleh admin: pilih guru pengampu (minimal satu).
         if (! $this->route('course') instanceof Course && ($this->user()?->can('assignGuru', Course::class) ?? false)) {
             $rules['guru_ids'] = ['required', 'array', 'min:1', 'max:10'];
-            $rules['guru_ids.*'] = ['required', 'uuid', 'distinct', function (string $attribute, mixed $value, Closure $fail) {
-                $ok = is_string($value) && User::query()->active()->whereKey($value)->role(Role::Guru->value)->exists();
-
-                if (! $ok) {
-                    $fail('Guru yang dipilih tidak valid (harus akun guru yang aktif).');
-                }
-            }];
+            $rules['guru_ids.*'] = ['required', 'uuid', 'distinct', new ActiveGuru];
         }
 
         return $rules;

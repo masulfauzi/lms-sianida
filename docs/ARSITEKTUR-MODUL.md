@@ -332,6 +332,37 @@ Tugas) memakai `CourseService::isVisibleTo()`, `canManage()`, `isSiswaMember()`,
   dan course "Course Demo" (kode `DEMO-01`, terbit) di periode default dengan dua section dan kedua
   siswa sebagai anggota. Idempoten; course demo yang pernah ada (termasuk terhapus) tidak dibuat ulang.
 
+- **Salin course** (docs/RENCANA-FITUR-2.md Tahap D): kartu "Salin ke tahun ajaran…" di Pengaturan course
+  (`POST /course/{course}/salin`, `course.salin`; permission `course.salin`: guru, admin semua; policy `copy` =
+  aturan kelola course). Tujuan: tahun ajaran mana saja yang belum dihapus (termasuk yang sekarang dan yang lalu);
+  nama (bawaan nama asal) dan kode baru opsional. Guru yang menyalin menjadi satu-satunya guru course baru (guru
+  pendamping tidak ikut); admin wajib memilih guru (akun guru aktif). Form menampilkan pergeseran tanggal
+  ("Tanggal digeser +365 hari").
+    - **Hasil**: course baru `draft`, kode gabung baru, `gabung_aktif`, deskripsi, dan cover (berkas disalin di disk
+      `public`; cover yang berkasnya hilang tidak ikut) sesuai asal, `disalin_dari` = course asal
+      (FK `nullOnDelete`: catatan asal saja; soft delete tidak menyentuhnya). Section aktif (judul, deskripsi,
+      urutan, tampil, `tampil_mulai` digeser), materi (semua isian, `terbit` tetap, `diumumkan_pada` dikosongkan
+      sehingga diumumkan pemindai tiap jam saat course terlihat siswa), tugas (semua pengaturan, selalu draf,
+      `dibuka_pada`/`tenggat`/`batas_terlambat` digeser, `diumumkan_pada` dikosongkan), lampiran keduanya (berkas
+      fisik disalin ke path acak baru di disk yang sama; `dibuat_oleh`/`diunggah_oleh` tetap pembuat asli). Tidak
+      disalin: siswa, jawaban, nilai, catatan baca, pengingat, notifikasi, dan item/section terhapus.
+    - **Geser tanggal**: selisih hari kalender `mulai` tujuan − asal, ditambahkan sebagai hari utuh di WIB (jam
+      dinding tetap; bisa negatif). Contoh 2027/2028 → 2028/2029 = +366 hari.
+    - **Antrean**: job `Jobs\CopyCourse` (`$tries = 1`: salinan membuat course baru sehingga mengulang setelah
+      kegagalan yang tidak pasti bisa menggandakan; kegagalan atomik, pengguna cukup mengirim ulang). Database di
+      satu transaksi; berkas yang ditulis dicatat (`Support\CopiedFiles`) dan dihapus bila transaksi gagal. Hasil
+      dikirim lewat notifikasi `course.salinan` (jenis milik Course): berhasil = tautan ke pengaturan course baru
+      (course baru hanya terlihat setelah pindah ke periode tujuannya), gagal = alasan (pesan umum untuk kesalahan
+      tak terduga, yang dilaporkan ke log). Course asal yang dihapus sebelum job berjalan = gagal, tanpa salinan.
+    - **Kiriman ganda**: penanda cache per (course asal, pengguna) dipasang atomik (`Cache::add`, kedaluwarsa 1 jam)
+      dan dilepas saat job selesai/gagal; kiriman kedua selama diproses ditolak.
+    - **Titik sambung**: modul hilir mengimplementasikan `Contracts\CourseCopySource` dan mendaftar
+      `CourseCopyService::register('Materi', MaterialCourseCopy::class)`; sumber dipanggil urut nama di dalam
+      transaksi dengan `Support\CourseCopy` (peta section, `shift()`, `copyAttachments()`). Lampiran disalin lewat
+      `AttachmentService::duplicate()`; kait `AttachmentService::afterDuplicate()` untuk berkas turunan (mis.
+      pratinjau Tahap E) wajib mencatat berkas barunya lewat `$track($disk, $path)`.
+    - Halaman course menampilkan "Disalin dari {course} ({tahun ajaran})" kepada pengelola course (tidak kepada siswa).
+
 ### Titik sambung Course untuk modul hilir
 
 Course tidak mengimpor kelas Materi/Tugas; modul hilir mendaftar dari service provider-nya:

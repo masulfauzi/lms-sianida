@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Modules\Course\Controllers\CourseController;
+use App\Http\Modules\Course\Controllers\CourseCopyController;
 use App\Http\Modules\Course\Controllers\CourseMemberController;
 use App\Http\Modules\Course\Controllers\CourseSectionController;
 use App\Http\Modules\Course\Controllers\JoinCourseController;
@@ -25,6 +26,7 @@ Route::prefix('course')->name('course.')->group(function () {
         Route::delete('/', [CourseController::class, 'destroy'])->name('destroy');
         Route::post('/kode-gabung', [CourseController::class, 'regenerateJoinCode'])->name('kode-gabung');
         Route::patch('/gabung-aktif', [CourseController::class, 'setJoinEnabled'])->name('gabung-aktif');
+        Route::post('/salin', [CourseCopyController::class, 'store'])->name('salin');
 
         Route::get('/anggota', [CourseMemberController::class, 'index'])->name('anggota.index');
         Route::post('/anggota', [CourseMemberController::class, 'store'])->name('anggota.store');

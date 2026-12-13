@@ -32,7 +32,32 @@ export type CourseAbilities = {
     manageMembers: boolean;
     manageSections: boolean;
     delete: boolean;
+    /** Salin ke tahun ajaran lain (course.salin); hanya dikirim halaman milik Course. */
+    copy?: boolean;
 };
+
+/** Pilihan tahun ajaran tujuan "Salin course". */
+export type CopyTargetOption = {
+    id: string;
+    nama: string;
+    /** Tahun ajaran course ini sendiri. */
+    is_current: boolean;
+    /** Pergeseran tanggal (hari kalender; negatif = mundur). */
+    geser_hari: number;
+};
+
+/** Prop `salin` halaman pengaturan (null bila tidak boleh menyalin). */
+export type CopyForm = {
+    tahun_ajaran: string | null;
+    options: CopyTargetOption[];
+    assignGuru: boolean;
+    gurus: UserOption[];
+    /** Salinan oleh pengguna ini masih diproses. */
+    pending: boolean;
+};
+
+/** Asal salinan (hanya untuk pengelola course). */
+export type CopiedFrom = { nama: string; tahun_ajaran: string | null };
 
 export type SectionRow = {
     id: string;

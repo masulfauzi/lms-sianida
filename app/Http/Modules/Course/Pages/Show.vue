@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import {
     ArrowDown,
     ArrowUp,
+    CopyPlus,
     Eye,
     EyeOff,
     GraduationCap,
@@ -39,13 +40,17 @@ import SectionDialog from '@modules/Course/Components/SectionDialog.vue';
 import StatusBadge from '@modules/Course/Components/StatusBadge.vue';
 import { useCourseBreadcrumbs } from '@modules/Course/Components/useCourseBreadcrumbs';
 import type {
+    CopiedFrom,
     CourseAbilities,
     CourseSummary,
     SectionRow,
 } from '@modules/Course/types';
 
 const props = defineProps<{
-    course: CourseSummary & { guru: string[] };
+    course: CourseSummary & {
+        guru: string[];
+        disalin_dari: CopiedFrom | null;
+    };
     sections: SectionRow[];
     can: CourseAbilities;
 }>();
@@ -137,6 +142,16 @@ function confirmDelete(): void {
                     <span class="flex items-center gap-1">
                         <GraduationCap class="size-4" />
                         {{ course.guru.join(', ') || '—' }}
+                    </span>
+                    <span
+                        v-if="course.disalin_dari"
+                        class="flex items-center gap-1"
+                    >
+                        <CopyPlus class="size-4" />
+                        Disalin dari {{ course.disalin_dari.nama }}
+                        <template v-if="course.disalin_dari.tahun_ajaran">
+                            ({{ course.disalin_dari.tahun_ajaran }})
+                        </template>
                     </span>
                 </div>
             </div>

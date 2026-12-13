@@ -165,7 +165,7 @@ class NotificationsTest extends TestCase
 
         $this->actingAs($guru)->get(route('notifikasi-pengaturan.edit'))
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('preferensi', fn ($items) => collect($items)->pluck('jenis')->all() === ['tugas.jawaban_masuk']));
+                ->where('preferensi', fn ($items) => collect($items)->pluck('jenis')->sort()->values()->all() === ['course.salinan', 'tugas.jawaban_masuk']));
     }
 
     public function test_preferences_are_saved_and_validated(): void

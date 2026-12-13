@@ -4,6 +4,7 @@ namespace App\Http\Modules\Tugas;
 
 use App\Http\Modules\Course\Models\Course;
 use App\Http\Modules\Course\Models\CourseSection;
+use App\Http\Modules\Course\Services\CourseCopyService;
 use App\Http\Modules\Course\Services\CourseSectionService;
 use App\Http\Modules\Course\Services\SectionItemService;
 use App\Http\Modules\Kalender\Services\CalendarService;
@@ -16,6 +17,7 @@ use App\Http\Modules\Tugas\Notifications\TugasBaruNotification;
 use App\Http\Modules\Tugas\Notifications\TugasDikembalikanNotification;
 use App\Http\Modules\Tugas\Services\AssignmentTrackingService;
 use App\Http\Modules\Tugas\Support\AssignmentCalendarEvents;
+use App\Http\Modules\Tugas\Support\AssignmentCourseCopy;
 use App\Http\Modules\Tugas\Support\AssignmentSectionItems;
 use App\Models\User;
 use App\Services\AttachmentService;
@@ -45,6 +47,9 @@ class TugasServiceProvider extends ServiceProvider
 
         // Tugas tampil di halaman course, diurutkan bersama materi lewat `urutan`.
         SectionItemService::register('Tugas', AssignmentSectionItems::class);
+
+        // Isi tugas ikut "Salin course" (Course tidak mengimpor kelas Tugas).
+        CourseCopyService::register('Tugas', AssignmentCourseCopy::class);
 
         // Tenggat tugas tampil di halaman Kalender.
         CalendarService::register('Tugas', AssignmentCalendarEvents::class);

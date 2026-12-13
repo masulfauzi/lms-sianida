@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Copy, RefreshCw, Trash2 } from '@lucide/vue';
+import { Copy, CopyPlus, RefreshCw, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import CourseController from '@/actions/App/Http/Modules/Course/Controllers/CourseController';
@@ -34,10 +34,12 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { index } from '@/routes/course';
+import CopyCourseDialog from '@modules/Course/Components/CopyCourseDialog.vue';
 import CourseNav from '@modules/Course/Components/CourseNav.vue';
 import Textarea from '@modules/Course/Components/Textarea.vue';
 import { useCourseBreadcrumbs } from '@modules/Course/Components/useCourseBreadcrumbs';
 import type {
+    CopyForm,
     CourseAbilities,
     CourseStatus,
     CourseSummary,
@@ -52,7 +54,10 @@ const props = defineProps<{
     course: CourseSummary & { kode_gabung: string; gabung_aktif: boolean };
     statuses: StatusOption[];
     can: CourseAbilities;
+    salin: CopyForm | null;
 }>();
+
+const copyOpen = ref(false);
 
 useCourseBreadcrumbs(props.course, {
     title: 'Pengaturan',
@@ -216,6 +221,43 @@ function destroy(): void {
                 </div>
             </CardContent>
         </Card>
+
+        <Card v-if="salin">
+            <CardHeader>
+                <CardTitle>Salin ke tahun ajaran…</CardTitle>
+                <CardDescription>
+                    Buat course baru (draft) di tahun ajaran lain
+                    <template v-if="salin.tahun_ajaran">
+                        dari course {{ salin.tahun_ajaran }} ini
+                    </template>
+                    beserta section, materi, tugas, dan lampirannya. Tanggal
+                    ikut digeser sesuai selisih awal tahun ajaran. Anda akan
+                    mendapat notifikasi saat salinan selesai.
+                </CardDescription>
+            </CardHeader>
+            <CardContent class="flex flex-col gap-2">
+                <div>
+                    <Button
+                        variant="outline"
+                        :disabled="salin.pending"
+                        @click="copyOpen = true"
+                    >
+                        <CopyPlus />
+                        Salin ke tahun ajaran…
+                    </Button>
+                </div>
+                <p v-if="salin.pending" class="text-sm text-muted-foreground">
+                    Salinan sebelumnya masih diproses.
+                </p>
+            </CardContent>
+        </Card>
+
+        <CopyCourseDialog
+            v-if="salin"
+            v-model:open="copyOpen"
+            :course="course"
+            :salin="salin"
+        />
 
         <Card v-if="can.delete" class="border-destructive/40">
             <CardHeader>

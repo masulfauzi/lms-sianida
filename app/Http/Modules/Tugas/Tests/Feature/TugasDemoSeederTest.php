@@ -42,6 +42,13 @@ class TugasDemoSeederTest extends TugasTestCase
         $this->assertTrue($assignments[0]->cara_kumpul->acceptsFiles());
         $this->assertSame(CaraKumpul::Luring, $assignments[1]->cara_kumpul);
         $this->assertTrue($assignments->every(fn (Assignment $a) => $a->terbit));
+        // Jam demo dimaksudkan WIB: 23.59 WIB (16.59 UTC), bukan 23.59 UTC (06.59 WIB).
+        $tenggat = $assignments[0]->tenggat;
+        $this->assertNotNull($tenggat);
+        $this->assertSame('23:59', $tenggat->setTimezone('Asia/Jakarta')->format('H:i'));
+        $this->assertSame('16:59', $tenggat->utc()->format('H:i'));
+        $this->assertSame('23:59', $assignments[0]->batas_terlambat?->setTimezone('Asia/Jakarta')->format('H:i'));
+        $this->assertSame('10:00', $assignments[1]->tenggat?->setTimezone('Asia/Jakarta')->format('H:i'));
 
         $submission = Submission::query()->sole();
         $this->assertSame($assignments[0]->id, $submission->assignment_id);

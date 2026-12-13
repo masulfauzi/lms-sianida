@@ -6,6 +6,7 @@ use App\Http\Modules\Course\Database\Factories\CourseFactory;
 use App\Http\Modules\Course\Enums\CourseStatus;
 use App\Http\Modules\Course\Enums\MemberRole;
 use App\Http\Modules\Course\Services\JoinCode;
+use App\Http\Modules\Periode\Models\TahunAjaran;
 use App\Models\Concerns\IsDomainModel;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property CourseStatus $status
  * @property string $kode_gabung
  * @property bool $gabung_aktif
+ * @property string|null $disalin_dari course asal bila course ini hasil "Salin course"
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -107,6 +109,26 @@ class Course extends Model
     public function sections(): HasMany
     {
         return $this->hasMany(CourseSection::class);
+    }
+
+    /**
+     * Course asal salinan, termasuk yang sudah dihapus.
+     *
+     * @return BelongsTo<Course, $this>
+     */
+    public function copiedFrom(): BelongsTo
+    {
+        return $this->belongsTo(Course::class, 'disalin_dari')->withTrashed();
+    }
+
+    /**
+     * Tahun ajaran course ini, termasuk yang sudah dihapus.
+     *
+     * @return BelongsTo<TahunAjaran, $this>
+     */
+    public function tahunAjaran(): BelongsTo
+    {
+        return $this->belongsTo(TahunAjaran::class, 'tahun_ajaran_id')->withTrashed();
     }
 
     /**

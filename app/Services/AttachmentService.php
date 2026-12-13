@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Attachment;
 use App\Models\User;
 use App\Rules\AllowedAttachment;
+use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\UploadedFile;
@@ -26,6 +27,33 @@ use Throwable;
  */
 class AttachmentService
 {
+    /**
+     * Kait setelah lampiran diduplikasi (mis. pratinjau Tahap E ikut disalin).
+     *
+     * @var list<Closure(Attachment, Attachment, Closure(string, string): void): void>
+     */
+    protected static array $duplicateHooks = [];
+
+    /**
+     * Daftarkan kait yang dijalankan setiap kali lampiran diduplikasi: fn (Attachment $asal, Attachment $salinan,
+     * Closure $track). Kait yang menulis berkas turunan (mis. pratinjau) wajib memanggil $track($disk, $path)
+     * untuk setiap berkas baru, sehingga berkas itu ikut dibersihkan bila proses pemanggil gagal.
+     *
+     * @param  Closure(Attachment, Attachment, Closure(string, string): void): void  $hook
+     */
+    public static function afterDuplicate(Closure $hook): void
+    {
+        static::$duplicateHooks[] = $hook;
+    }
+
+    /**
+     * Lepas semua kait duplikasi (untuk test).
+     */
+    public static function flushDuplicateHooks(): void
+    {
+        static::$duplicateHooks = [];
+    }
+
     /**
      * Daftarkan model pemilik lampiran ke morph map dengan alias pendek (tidak ada nama kelas di
      * database). Dipanggil dari service provider modul pemilik, mis. registerAttachable('materi', Material::class).
@@ -109,6 +137,46 @@ class AttachmentService
         }
 
         return $stored;
+    }
+
+    /**
+     * Salin lampiran (berkas fisik ke path acak baru di disk yang sama, beserta metadata) menjadi lampiran
+     * $owner, mis. saat menyalin course. $track dipanggil untuk setiap berkas yang ditulis, sebelum baris
+     * database dibuat, agar pemanggil bisa menghapusnya bila transaksinya gagal.
+     *
+     * @param  Closure(string, string): void|null  $track  fn (string $disk, string $path)
+     */
+    public function duplicate(Attachment $source, Model $owner, ?Closure $track = null): Attachment
+    {
+        $alias = $owner->getMorphClass();
+
+        if (Relation::getMorphedModel($alias) === null) {
+            throw new LogicException($owner::class.' belum didaftarkan lewat AttachmentService::registerAttachable().');
+        }
+
+        $track ??= function (string $disk, string $path): void {};
+        $disk = Storage::disk($source->disk);
+
+        if (! $disk->exists($source->path)) {
+            throw new LogicException("Berkas lampiran {$source->id} tidak ditemukan di disk.");
+        }
+
+        $path = now()->format('Y/m').'/'.Str::random(40);
+        $disk->copy($source->path, $path);
+        $track($source->disk, $path);
+
+        $copy = $source->replicate();
+        $copy->forceFill([
+            'attachable_type' => $alias,
+            'attachable_id' => $owner->getKey(),
+            'path' => $path,
+        ])->save();
+
+        foreach (static::$duplicateHooks as $hook) {
+            $hook($source, $copy, $track);
+        }
+
+        return $copy;
     }
 
     /**

@@ -48,7 +48,7 @@ Tabel `tahun_ajaran`: `id`, `nama` (mis. "2026/2027", unik), `mulai`,
 
 `courses`: `id`, `tahun_ajaran_id`, `nama`, `kode`, `deskripsi`, `cover`,
 `dibuat_oleh`, `status` (draft/terbit/arsip), `kode_gabung` (unik),
-`gabung_aktif`, timestamps, `deleted_at`.
+`gabung_aktif`, `disalin_dari` (UUID course asal salinan, nullable; Tahap D), timestamps, `deleted_at`.
 
 `course_members`: `id`, `course_id`, `user_id`, `peran` (guru/siswa),
 `cara_masuk` (kode/ditambahkan), `ditambahkan_oleh`, `bergabung_pada`,

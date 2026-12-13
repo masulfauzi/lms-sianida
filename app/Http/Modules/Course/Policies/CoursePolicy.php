@@ -62,6 +62,14 @@ class CoursePolicy
         return $this->manage($user, $course, 'course.section');
     }
 
+    /**
+     * Salin course ke tahun ajaran lain: guru course dan admin (permission course.salin).
+     */
+    public function copy(User $user, Course $course): Response
+    {
+        return $this->manage($user, $course, 'course.salin');
+    }
+
     public function delete(User $user, Course $course): Response
     {
         return $this->manage($user, $course, 'course.hapus');

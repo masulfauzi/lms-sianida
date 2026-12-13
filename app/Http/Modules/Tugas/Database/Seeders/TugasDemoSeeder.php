@@ -25,6 +25,8 @@ use Illuminate\Database\Seeder;
  */
 class TugasDemoSeeder extends Seeder
 {
+    public const string TIMEZONE = 'Asia/Jakarta';
+
     public function run(TahunAjaranService $tahunAjaran, AssignmentService $assignments, SubmissionService $submissions): void
     {
         if (! app()->environment('local')) {
@@ -60,14 +62,17 @@ class TugasDemoSeeder extends Seeder
             return;
         }
 
+        // Jam demo dimaksudkan sebagai jam dinding WIB (23.59 WIB), disimpan sebagai UTC.
+        $wib = now(self::TIMEZONE);
+
         $tugas = $assignments->create($section, $guru, [
             'judul' => 'Ringkasan bab 1',
             'instruksi' => '<p>Tulis ringkasan bab 1 (maks. satu halaman). Unggah sebagai PDF/DOCX '
                 .'atau tulis langsung di kolom jawaban.</p>',
             'cara_kumpul' => CaraKumpul::Keduanya->value,
-            'tenggat' => now()->addWeek()->setTime(23, 59)->toIso8601String(),
+            'tenggat' => $wib->copy()->addWeek()->setTime(23, 59)->utc()->toIso8601String(),
             'boleh_terlambat' => true,
-            'batas_terlambat' => now()->addWeeks(2)->setTime(23, 59)->toIso8601String(),
+            'batas_terlambat' => $wib->copy()->addWeeks(2)->setTime(23, 59)->utc()->toIso8601String(),
             'nilai_maks' => 100,
             'jenis_file' => ['pdf', 'doc', 'docx'],
             'maks_file' => 2,
@@ -78,7 +83,7 @@ class TugasDemoSeeder extends Seeder
             'judul' => 'Presentasi kelompok (luring)',
             'instruksi' => '<p>Presentasi di kelas. Nilai diisi guru setelah presentasi.</p>',
             'cara_kumpul' => CaraKumpul::Luring->value,
-            'tenggat' => now()->addWeeks(3)->setTime(10, 0)->toIso8601String(),
+            'tenggat' => $wib->copy()->addWeeks(3)->setTime(10, 0)->utc()->toIso8601String(),
             'nilai_maks' => 100,
             'terbit' => true,
         ]);

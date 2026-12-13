@@ -35,6 +35,10 @@
             "label": "Kelola section course yang diajar",
             "roles": ["guru"]
         },
+        "course.salin": {
+            "label": "Salin course yang diajar ke tahun ajaran lain",
+            "roles": ["guru"]
+        },
         "course.gabung": {
             "label": "Bergabung ke course dengan kode",
             "roles": ["siswa"]
