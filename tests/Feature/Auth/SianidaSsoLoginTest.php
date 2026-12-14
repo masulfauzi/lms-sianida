@@ -4,7 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Enums\Role;
 use App\Models\User;
-use App\Services\Sianida\SianidaSiswaProvisioner;
+use App\Services\Sianida\SianidaAccountProvisioner;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -25,7 +25,7 @@ class SianidaSsoLoginTest extends TestCase
 
     private const SECRET = 'lms-secret-test';
 
-    private const VERIFY = self::URL.'/api/lms/verify-siswa';
+    private const VERIFY = self::URL.'/api/lms/verify';
 
     protected function setUp(): void
     {
@@ -46,6 +46,7 @@ class SianidaSsoLoginTest extends TestCase
     private function siswaPayload(array $overrides = []): array
     {
         return array_merge([
+            'peran' => 'siswa',
             'user_id' => '11111111-1111-1111-1111-111111111111',
             'siswa_id' => '22222222-2222-2222-2222-222222222222',
             'username' => 'budi',
@@ -134,7 +135,7 @@ class SianidaSsoLoginTest extends TestCase
         $this->loginAs('budi');
 
         $user = User::where('username', 'budi')->firstOrFail();
-        $this->assertSame('budi@'.SianidaSiswaProvisioner::PLACEHOLDER_DOMAIN, $user->email);
+        $this->assertSame('budi@'.SianidaAccountProvisioner::PLACEHOLDER_DOMAIN, $user->email);
         $this->assertAuthenticatedAs($user);
     }
 
@@ -145,7 +146,7 @@ class SianidaSsoLoginTest extends TestCase
         $this->loginAs('Siti_Aminah');
 
         $this->assertSame(
-            'siti.aminah@'.SianidaSiswaProvisioner::PLACEHOLDER_DOMAIN,
+            'siti.aminah@'.SianidaAccountProvisioner::PLACEHOLDER_DOMAIN,
             User::where('sianida_user_id', '11111111-1111-1111-1111-111111111111')->value('email'),
         );
     }
@@ -239,7 +240,7 @@ class SianidaSsoLoginTest extends TestCase
 
     public function test_akun_sianida_bukan_siswa_ditolak(): void
     {
-        Http::fake([self::VERIFY => Http::response(['message' => 'Akun bukan siswa', 'reason' => 'bukan_siswa'], 403)]);
+        Http::fake([self::VERIFY => Http::response(['message' => 'Akun bukan siswa atau guru', 'reason' => 'bukan_siswa_atau_guru'], 403)]);
 
         $this->loginAs('guru1')->assertSessionHasErrors('login');
 

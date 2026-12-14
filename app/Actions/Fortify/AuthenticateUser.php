@@ -4,8 +4,8 @@ namespace App\Actions\Fortify;
 
 use App\Models\User;
 use App\Services\Sianida\SianidaAccessDeniedException;
+use App\Services\Sianida\SianidaAccountProvisioner;
 use App\Services\Sianida\SianidaClient;
-use App\Services\Sianida\SianidaSiswaProvisioner;
 use App\Services\Sianida\SianidaUnavailableException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,9 +15,10 @@ use Laravel\Fortify\Fortify;
 /**
  * Autentikasi login (dipasang lewat Fortify::authenticateUsing).
  *
- * - Input berisi "@": login lokal dengan email + password LMS (admin/guru).
- * - Selain itu: username siswa; password diverifikasi ke Sianida, lalu akun LMS
- *   diperbarui atau dibuat (role siswa).
+ * - Input berisi "@": login lokal dengan email + password LMS (admin, serta guru
+ *   yang belum tertaut ke Sianida).
+ * - Selain itu: username Sianida (siswa/guru); password diverifikasi ke Sianida,
+ *   lalu akun LMS diperbarui, ditautkan (guru lama), atau dibuat.
  *
  * Fortify memanggil callback dua kali per login bila fitur 2FA aktif
  * (RedirectIfTwoFactorAuthenticatable lalu AttemptToAuthenticate), sehingga hasilnya
@@ -29,7 +30,7 @@ class AuthenticateUser
 
     public function __construct(
         private readonly SianidaClient $sianida,
-        private readonly SianidaSiswaProvisioner $provisioner,
+        private readonly SianidaAccountProvisioner $provisioner,
     ) {}
 
     public function __invoke(Request $request): ?User
@@ -76,19 +77,21 @@ class AuthenticateUser
     private function viaSianida(string $username, string $password): ?User
     {
         try {
-            $siswa = $this->sianida->verifySiswa($username, $password);
+            $akun = $this->sianida->verify($username, $password);
         } catch (SianidaUnavailableException) {
             throw ValidationException::withMessages([
                 Fortify::username() => 'Layanan Sianida sedang tidak dapat dihubungi. Coba lagi beberapa saat.',
             ]);
         } catch (SianidaAccessDeniedException $e) {
             throw ValidationException::withMessages([
-                Fortify::username() => $e->reason === SianidaAccessDeniedException::LULUS
-                    ? 'Akun siswa yang sudah lulus tidak dapat masuk LMS.'
-                    : 'Hanya akun siswa Sianida yang dapat masuk dengan username. Guru dan admin masuk dengan email.',
+                Fortify::username() => match ($e->reason) {
+                    SianidaAccessDeniedException::LULUS => 'Akun siswa yang sudah lulus tidak dapat masuk LMS.',
+                    SianidaAccessDeniedException::GURU_NONAKTIF => 'Akun guru Anda tidak aktif di Sianida. Hubungi admin sekolah.',
+                    default => 'Hanya akun siswa dan guru Sianida yang dapat masuk dengan username. Admin masuk dengan email.',
+                },
             ]);
         }
 
-        return $siswa ? $this->provisioner->provision($siswa) : null;
+        return $akun ? $this->provisioner->provision($akun) : null;
     }
 }

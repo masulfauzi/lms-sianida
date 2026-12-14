@@ -25,10 +25,11 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $id
  * @property string $name
  * @property string $email
- * @property string|null $username username Sianida (hanya akun siswa SSO)
- * @property string|null $sianida_user_id id users di Sianida; terisi = akun siswa SSO
+ * @property string|null $username username Sianida (hanya akun SSO)
+ * @property string|null $sianida_user_id id users di Sianida; terisi = akun SSO (siswa/guru)
  * @property string|null $nis
  * @property string|null $nisn
+ * @property string|null $nip
  * @property Carbon|null $sianida_synced_at terakhir berhasil diverifikasi Sianida
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -90,7 +91,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Akun siswa yang kredensialnya dikelola Sianida (tanpa password lokal yang dipakai).
+     * Akun siswa/guru yang kredensialnya dikelola Sianida (tanpa password lokal yang dipakai).
      */
     public function isSianidaAccount(): bool
     {
@@ -98,7 +99,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Akun siswa SSO tidak memakai kata sandi LMS, sehingga tautan reset tidak dikirim
+     * Akun SSO tidak memakai kata sandi LMS, sehingga tautan reset tidak dikirim
      * (emailnya bisa berupa alamat pengganti yang tidak bisa dikirimi).
      */
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
