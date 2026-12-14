@@ -46,14 +46,18 @@ const isSianidaAccount = computed(() => !!user.value.sianida_user_id);
             data-test="sianida-profile"
         >
             <p class="text-muted-foreground">
-                Akun siswa ini terhubung dengan Sianida. Nama dan kata sandi
-                dikelola di Sianida dan diperbarui otomatis setiap login.
+                Akun ini terhubung dengan Sianida. Nama dan kata sandi dikelola
+                di Sianida dan diperbarui otomatis setiap login.
             </p>
             <dl class="grid grid-cols-[8rem_1fr] gap-y-2">
                 <dt class="text-muted-foreground">Nama</dt>
                 <dd>{{ user.name }}</dd>
                 <dt class="text-muted-foreground">Username</dt>
                 <dd>{{ user.username }}</dd>
+                <template v-if="user.nip">
+                    <dt class="text-muted-foreground">NIP</dt>
+                    <dd>{{ user.nip }}</dd>
+                </template>
                 <template v-if="user.nis">
                     <dt class="text-muted-foreground">NIS</dt>
                     <dd>{{ user.nis }}</dd>

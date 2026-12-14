@@ -9,14 +9,14 @@ use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Akun siswa SSO Sianida tidak punya kata sandi LMS yang dipakai, sehingga fitur
+ * Akun SSO Sianida (siswa/guru) tidak punya kata sandi LMS yang dipakai, sehingga fitur
  * yang bergantung pada kata sandi lokal ditutup: ganti/konfirmasi kata sandi, 2FA,
  * pendaftaran passkey, halaman keamanan, serta ubah/hapus profil (data profil
  * disinkronkan dari Sianida setiap login).
  */
 class RestrictSianidaAccount
 {
-    public const string MESSAGE = 'Akun siswa dikelola di Sianida. Ubah profil dan kata sandi melalui Sianida.';
+    public const string MESSAGE = 'Akun ini dikelola di Sianida. Ubah profil dan kata sandi melalui Sianida.';
 
     /** @var list<string> */
     public const array BLOCKED_ROUTES = [

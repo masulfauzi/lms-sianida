@@ -249,7 +249,7 @@ Perkiraan: Sianida ±0,5 hari; LMS ±1,5–2 hari termasuk tes.
 
 ## Keputusan pemilik proyek
 
-1. Endpoint baru khusus server-to-server (`/api/lms/verify-siswa`), bukan `/api/login`.
+1. Endpoint baru khusus server-to-server (`/api/lms/verify-siswa`, kemudian disatukan menjadi `/api/lms/verify` untuk siswa dan guru — lihat `RENCANA-SSO-SIANIDA-GURU.md`), bukan `/api/login`.
 2. Siswa lulus **tidak** boleh login LMS.
 3. Akun siswa LMS yang dihapus admin **ditolak** (tidak dibuat ulang otomatis).
 4. Sianida tidak bisa dihubungi → login siswa **gagal** (tanpa cache password).

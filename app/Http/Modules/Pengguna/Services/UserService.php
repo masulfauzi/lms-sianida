@@ -23,7 +23,8 @@ class UserService
             ->with('roles:id,name')
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $q) => $q
                 ->where('name', 'like', "%{$search}%")
-                ->orWhere('email', 'like', "%{$search}%")))
+                ->orWhere('email', 'like', "%{$search}%")
+                ->orWhere('username', 'like', "%{$search}%")))
             ->when($role === 'none', fn (Builder $query) => $query->doesntHave('roles'))
             ->when($role !== null && in_array($role, Role::values(), true), fn (Builder $query) => $query->role($role))
             ->when($status === 'deleted', fn (Builder $query) => $query->onlyTrashed())
@@ -63,6 +64,10 @@ class UserService
         return DB::transaction(function () use ($actor, $user, $data) {
             $this->lockAdmins();
             $this->safeguard->ensureCanChangeRoles($actor, $user, $data['roles']);
+
+            if ($user->isSianidaAccount()) {
+                $this->ensureSianidaAccountChange($user, $data);
+            }
 
             $user->fill([
                 'name' => $data['name'],
@@ -136,6 +141,27 @@ class UserService
     /**
      * Kunci baris admin selama transaksi agar dua admin tidak saling menurunkan secara bersamaan.
      */
+    /**
+     * Akun SSO Sianida: kata sandi dikelola Sianida, dan tidak bisa dijadikan admin
+     * (admin login lokal; akun SSO tidak punya kata sandi LMS).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function ensureSianidaAccountChange(User $user, array $data): void
+    {
+        if (filled($data['password'] ?? null)) {
+            throw ValidationException::withMessages([
+                'password' => 'Kata sandi akun Sianida diubah melalui Sianida.',
+            ]);
+        }
+
+        if (in_array(Role::Admin->value, $data['roles'], true) && ! $user->isAdmin()) {
+            throw ValidationException::withMessages([
+                'roles' => 'Akun Sianida tidak dapat dijadikan admin. Admin memakai akun lokal dengan email.',
+            ]);
+        }
+    }
+
     protected function lockAdmins(): void
     {
         User::role(Role::Admin->value)->lockForUpdate()->pluck('id');

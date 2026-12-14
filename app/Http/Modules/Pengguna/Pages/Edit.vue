@@ -56,6 +56,7 @@ function submit(): void {
                 :can-assign-admin="canAssignAdmin"
                 :locked-roles="lockedRoles"
                 password-optional
+                :sianida="user.sianida"
             />
 
             <div class="flex items-center gap-3">

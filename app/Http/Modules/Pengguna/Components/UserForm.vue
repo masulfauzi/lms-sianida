@@ -21,6 +21,8 @@ const props = defineProps<{
     roles: RoleOption[];
     canAssignAdmin: boolean;
     passwordOptional?: boolean;
+    /** Akun SSO Sianida: kata sandi dikelola Sianida, kolom kata sandi disembunyikan. */
+    sianida?: boolean;
     /** Peran yang tidak boleh diubah dari UI (mis. admin pada akun sendiri). Server tetap memvalidasi. */
     lockedRoles?: RoleName[];
 }>();
@@ -71,7 +73,15 @@ function roleDisabled(role: RoleName): boolean {
             <InputError :message="form.errors.email" />
         </div>
 
-        <div class="grid gap-2">
+        <p
+            v-if="sianida"
+            class="rounded-md border p-3 text-sm text-muted-foreground"
+        >
+            Akun ini masuk lewat Sianida. Kata sandi diubah melalui Sianida, dan
+            nama/email diperbarui otomatis setiap login.
+        </p>
+
+        <div v-if="!sianida" class="grid gap-2">
             <Label for="password">
                 Kata sandi
                 <span
@@ -90,7 +100,7 @@ function roleDisabled(role: RoleName): boolean {
             <InputError :message="form.errors.password" />
         </div>
 
-        <div class="grid gap-2">
+        <div v-if="!sianida" class="grid gap-2">
             <Label for="password_confirmation">Ulangi kata sandi</Label>
             <PasswordInput
                 id="password_confirmation"

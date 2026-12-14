@@ -9,6 +9,10 @@ export type UserRow = {
     id: string;
     name: string;
     email: string;
+    /** Username Sianida; hanya akun SSO. */
+    username: string | null;
+    /** Akun SSO Sianida (kata sandi dikelola Sianida). */
+    sianida: boolean;
     roles: RoleName[];
     active: boolean;
     /** ISO 8601; terisi bila akun sudah dihapus (soft delete). */
@@ -27,6 +31,8 @@ export type EditableUser = {
     id: string;
     name: string;
     email: string;
+    username: string | null;
+    sianida: boolean;
     roles: RoleName[];
     active: boolean;
     is_self: boolean;

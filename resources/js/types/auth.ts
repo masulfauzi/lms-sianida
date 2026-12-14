@@ -6,11 +6,12 @@ export type User = {
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
-    /** Username Sianida; hanya akun siswa SSO. */
+    /** Username Sianida; hanya akun SSO. */
     username?: string | null;
-    /** Terisi = akun siswa SSO Sianida (profil & kata sandi dikelola Sianida). */
+    /** Terisi = akun SSO Sianida (siswa/guru) (profil & kata sandi dikelola Sianida). */
     sianida_user_id?: string | null;
     nis?: string | null;
+    nip?: string | null;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

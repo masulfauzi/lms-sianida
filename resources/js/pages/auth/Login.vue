@@ -60,7 +60,8 @@ defineProps<{
                     placeholder="email@example.com atau username"
                 />
                 <p class="text-xs text-muted-foreground">
-                    Siswa: masuk dengan username dan kata sandi Sianida.
+                    Guru dan siswa: username dan kata sandi Sianida. Admin:
+                    email.
                 </p>
                 <InputError :message="errors.login" />
             </div>

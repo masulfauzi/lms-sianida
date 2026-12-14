@@ -1,6 +1,6 @@
 # Rencana Fitur: Login Guru lewat SSO Sianida
 
-Status: **draf rencana**, belum diimplementasikan. Lanjutan dari
+Status: **diimplementasikan** (branch `feat/lms-sso`). Lanjutan dari
 `docs/RENCANA-SSO-SIANIDA.md` (SSO siswa, branch `feat/lms-sso`).
 
 ## Tujuan
@@ -189,19 +189,16 @@ biasa (dialog) untuk akun SSO, atau konfirmasi ulang ke Sianida.
 Perkiraan: Sianida ±0,5 hari; LMS ±1–1,5 hari. Dikerjakan di branch
 `feat/lms-sso` yang sama.
 
-## Keputusan yang perlu dari pemilik proyek
+## Keputusan pemilik proyek
 
-1. **Satu endpoint `/api/lms/verify`** untuk siswa dan guru (rekomendasi), atau
-   endpoint terpisah `verify-guru`?
-2. **Cara menautkan guru lama**: command `sso:tautkan-guru` berbasis email +
-   penautan otomatis saat login (rekomendasi), atau command saja?
-3. **Admin**: tetap login lokal dan tidak ditautkan (rekomendasi), atau admin
-   yang juga guru boleh masuk via Sianida (kehilangan 2FA dan tidak bisa
-   masuk saat Sianida mati)?
-4. **Guru lama yang tidak ketemu pasangannya di Sianida**: dibiarkan tetap
-   login lokal sampai diperbaiki (rekomendasi), atau dinonaktifkan?
-5. **Guru boleh tetap login dengan email setelah tertaut?** Rekomendasi:
-   tidak (satu pintu masuk, password dikelola Sianida).
-6. **Guru nonaktif di Sianida** (`is_aktif = 0`): hanya ditolak saat login
-   (rekomendasi), atau akun LMS-nya juga otomatis dinonaktifkan oleh sinkron
-   berkala?
+Semua mengikuti rekomendasi:
+
+1. Satu endpoint `POST /api/lms/verify` untuk siswa dan guru.
+2. Guru lama ditautkan lewat `sso:tautkan-guru` **dan** otomatis saat login
+   pertama (email sama, akun guru aktif, bukan admin, belum tertaut).
+3. Admin tetap login lokal dengan email; akun SSO tidak bisa dijadikan admin
+   dari modul Pengguna.
+4. Guru lama yang tidak ketemu pasangannya tetap login dengan email sampai
+   diperbaiki.
+5. Guru yang sudah tertaut tidak bisa lagi login dengan email.
+6. Guru nonaktif di Sianida hanya ditolak saat login (tanpa sinkron berkala).

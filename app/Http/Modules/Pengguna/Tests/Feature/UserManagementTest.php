@@ -417,4 +417,67 @@ class UserManagementTest extends TestCase
 
         $this->assertNull(auth()->guard('web')->getProvider()->retrieveById($siswa->id));
     }
+
+    public function test_daftar_menandai_akun_sianida_dan_bisa_dicari_by_username(): void
+    {
+        $this->userWithRole(Role::Guru, ['name' => 'Pak Budi', 'username' => 'pakbudi', 'sianida_user_id' => 'sid-1']);
+        $this->userWithRole(Role::Guru, ['name' => 'Bu Lokal']);
+
+        $this->actingAs($this->admin)
+            ->get(route('pengguna.index', ['search' => 'pakbudi']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('users.data', 1)
+                ->where('users.data.0.username', 'pakbudi')
+                ->where('users.data.0.sianida', true));
+    }
+
+    public function test_admin_tidak_bisa_mengganti_password_akun_sianida(): void
+    {
+        $user = $this->userWithRole(Role::Guru, ['username' => 'pakbudi', 'sianida_user_id' => 'sid-1']);
+        $oldPassword = $user->password;
+
+        $this->actingAs($this->admin)
+            ->put(route('pengguna.update', $user), $this->payload([
+                'email' => $user->email,
+                'password' => 'Baru-sekali-123!',
+                'password_confirmation' => 'Baru-sekali-123!',
+                'roles' => ['guru'],
+            ]))
+            ->assertSessionHasErrors('password');
+
+        $this->assertSame($oldPassword, $user->refresh()->password);
+    }
+
+    public function test_akun_sianida_tidak_bisa_dijadikan_admin(): void
+    {
+        $user = $this->userWithRole(Role::Guru, ['username' => 'pakbudi', 'sianida_user_id' => 'sid-1']);
+
+        $this->actingAs($this->admin)
+            ->put(route('pengguna.update', $user), $this->payload([
+                'email' => $user->email,
+                'password' => '',
+                'password_confirmation' => '',
+                'roles' => ['guru', 'admin'],
+            ]))
+            ->assertSessionHasErrors('roles');
+
+        $this->assertFalse($user->refresh()->isAdmin());
+    }
+
+    public function test_akun_sianida_tetap_bisa_diubah_perannya_tanpa_password(): void
+    {
+        $user = $this->userWithRole(Role::Siswa, ['username' => 'budi', 'sianida_user_id' => 'sid-2']);
+
+        $this->actingAs($this->admin)
+            ->put(route('pengguna.update', $user), $this->payload([
+                'email' => $user->email,
+                'password' => '',
+                'password_confirmation' => '',
+                'roles' => ['guru'],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(['guru'], $user->refresh()->getRoleNames()->all());
+    }
 }

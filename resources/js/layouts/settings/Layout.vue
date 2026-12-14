@@ -36,7 +36,7 @@ const allNavItems: NavItem[] = [
     },
 ];
 
-// Akun siswa SSO tidak punya kata sandi/2FA/passkey LMS.
+// Akun SSO Sianida tidak punya kata sandi/2FA/passkey LMS.
 const sidebarNavItems = computed(() =>
     isSianidaAccount.value
         ? allNavItems.filter((item) => item.title !== 'Security')

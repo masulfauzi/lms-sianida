@@ -195,6 +195,19 @@ function confirmDelete(): void {
                             >
                                 (Anda)
                             </span>
+                            <span
+                                v-if="user.sianida"
+                                class="ml-1 rounded bg-sky-100 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-900/40 dark:text-sky-200"
+                                :title="`Akun Sianida: ${user.username ?? '-'}`"
+                            >
+                                Sianida
+                            </span>
+                            <div
+                                v-if="user.username"
+                                class="text-xs font-normal text-muted-foreground"
+                            >
+                                @{{ user.username }}
+                            </div>
                         </td>
                         <td class="px-4 py-3">{{ user.email }}</td>
                         <td class="px-4 py-3">
