@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Actions\Fortify\AuthenticateUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -53,6 +54,7 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+        Fortify::authenticateUsing(fn (Request $request) => app(AuthenticateUser::class)($request));
     }
 
     /**
@@ -94,9 +96,14 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $login = Str::transliterate(Str::lower(trim((string) $request->input(Fortify::username()))));
 
-            return Limit::perMinute(5)->by($throttleKey);
+            return [
+                Limit::perMinute(5)->by($login.'|'.$request->ip()),
+                // Batas per akun dari IP mana pun, agar password siswa tidak bisa ditebak
+                // dari banyak IP lewat LMS ke Sianida.
+                Limit::perMinute(10)->by('akun|'.$login),
+            ];
         });
 
         RateLimiter::for('passkeys', function (Request $request) {

@@ -25,6 +25,7 @@ defineOptions({
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
+const isSianidaAccount = computed(() => !!user.value.sianida_user_id);
 </script>
 
 <template>
@@ -39,7 +40,29 @@ const user = computed(() => page.props.auth.user);
             description="Update your name and email address"
         />
 
+        <div
+            v-if="isSianidaAccount"
+            class="space-y-4 rounded-lg border p-4 text-sm"
+            data-test="sianida-profile"
+        >
+            <p class="text-muted-foreground">
+                Akun siswa ini terhubung dengan Sianida. Nama dan kata sandi
+                dikelola di Sianida dan diperbarui otomatis setiap login.
+            </p>
+            <dl class="grid grid-cols-[8rem_1fr] gap-y-2">
+                <dt class="text-muted-foreground">Nama</dt>
+                <dd>{{ user.name }}</dd>
+                <dt class="text-muted-foreground">Username</dt>
+                <dd>{{ user.username }}</dd>
+                <template v-if="user.nis">
+                    <dt class="text-muted-foreground">NIS</dt>
+                    <dd>{{ user.nis }}</dd>
+                </template>
+            </dl>
+        </div>
+
         <Form
+            v-else
             v-bind="ProfileController.update.form()"
             class="space-y-6"
             v-slot="{ errors, processing }"
@@ -101,5 +124,5 @@ const user = computed(() => page.props.auth.user);
         </Form>
     </div>
 
-    <DeleteUser />
+    <DeleteUser v-if="!isSianidaAccount" />
 </template>

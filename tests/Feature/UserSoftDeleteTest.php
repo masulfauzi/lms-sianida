@@ -102,8 +102,8 @@ class UserSoftDeleteTest extends TestCase
         $user = User::factory()->create();
         $user->delete();
 
-        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
-            ->assertSessionHasErrors('email');
+        $this->post(route('login.store'), ['login' => $user->email, 'password' => 'password'])
+            ->assertSessionHasErrors('login');
 
         $this->assertGuest();
     }

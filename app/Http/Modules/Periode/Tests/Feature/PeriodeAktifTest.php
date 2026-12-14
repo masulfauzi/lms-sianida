@@ -220,7 +220,7 @@ class PeriodeAktifTest extends TestCase
         $guru = $this->userWithRole(Role::Guru, ['password' => 'rahasia-guru-123']);
 
         // Login sungguhan lewat Fortify agar sesi berjalan seperti di aplikasi.
-        $this->post(route('login.store'), ['email' => $guru->email, 'password' => 'rahasia-guru-123'])
+        $this->post(route('login.store'), ['login' => $guru->email, 'password' => 'rahasia-guru-123'])
             ->assertRedirect();
         $this->assertAuthenticatedAs($guru);
 
@@ -232,7 +232,7 @@ class PeriodeAktifTest extends TestCase
         $this->assertGuest();
         $this->assertNull(session(PeriodeAktif::SESSION_KEY), 'Sesi di-invalidate saat logout.');
 
-        $this->post(route('login.store'), ['email' => $guru->email, 'password' => 'rahasia-guru-123']);
+        $this->post(route('login.store'), ['login' => $guru->email, 'password' => 'rahasia-guru-123']);
         $this->assertAuthenticatedAs($guru);
         $this->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page

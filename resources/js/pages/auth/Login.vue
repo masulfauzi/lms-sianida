@@ -15,7 +15,8 @@ import PasskeyVerify from '@/components/PasskeyVerify.vue';
 defineOptions({
     layout: {
         title: 'Log in to your account',
-        description: 'Enter your email and password below to log in',
+        description:
+            'Guru/admin: email dan kata sandi LMS. Siswa: akun Sianida.',
     },
 });
 
@@ -45,18 +46,23 @@ defineProps<{
     >
         <div class="grid gap-6">
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+                <Label for="login">Email atau username Sianida</Label>
                 <Input
-                    id="email"
-                    type="email"
-                    name="email"
+                    id="login"
+                    type="text"
+                    name="login"
                     required
                     v-focus
                     :tabindex="1"
-                    autocomplete="email"
-                    placeholder="email@example.com"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    placeholder="email@example.com atau username"
                 />
-                <InputError :message="errors.email" />
+                <p class="text-xs text-muted-foreground">
+                    Siswa: masuk dengan username dan kata sandi Sianida.
+                </p>
+                <InputError :message="errors.login" />
             </div>
 
             <div class="grid gap-2">

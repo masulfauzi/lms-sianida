@@ -25,6 +25,11 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $id
  * @property string $name
  * @property string $email
+ * @property string|null $username username Sianida (hanya akun siswa SSO)
+ * @property string|null $sianida_user_id id users di Sianida; terisi = akun siswa SSO
+ * @property string|null $nis
+ * @property string|null $nisn
+ * @property Carbon|null $sianida_synced_at terakhir berhasil diverifikasi Sianida
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $two_factor_secret
@@ -74,6 +79,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'deactivated_at' => 'datetime',
+            'sianida_synced_at' => 'datetime',
             'notification_preferences' => 'array',
         ];
     }
@@ -81,6 +87,27 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function isActive(): bool
     {
         return $this->deactivated_at === null;
+    }
+
+    /**
+     * Akun siswa yang kredensialnya dikelola Sianida (tanpa password lokal yang dipakai).
+     */
+    public function isSianidaAccount(): bool
+    {
+        return $this->sianida_user_id !== null;
+    }
+
+    /**
+     * Akun siswa SSO tidak memakai kata sandi LMS, sehingga tautan reset tidak dikirim
+     * (emailnya bisa berupa alamat pengganti yang tidak bisa dikirimi).
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        if ($this->isSianidaAccount()) {
+            return;
+        }
+
+        parent::sendPasswordResetNotification($token);
     }
 
     public function isAdmin(): bool

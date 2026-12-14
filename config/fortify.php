@@ -45,7 +45,9 @@ return [
     |
     */
 
-    'username' => 'email',
+    // Satu kolom login: email (admin/guru, password lokal) atau username siswa
+    // (diverifikasi ke Sianida). Lihat App\Actions\Fortify\AuthenticateUser.
+    'username' => 'login',
 
     'email' => 'email',
 

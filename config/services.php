@@ -28,6 +28,16 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+    | SSO siswa: LMS memverifikasi username/password siswa ke Sianida
+    | (POST {url}/api/lms/verify-siswa, header X-LMS-Secret = LMS_SSO_SECRET di Sianida).
+    */
+    'sianida' => [
+        'url' => env('SIANIDA_URL'),
+        'secret' => env('SIANIDA_LMS_SECRET'),
+        'timeout' => (int) env('SIANIDA_TIMEOUT', 5),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
